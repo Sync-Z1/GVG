@@ -445,7 +445,9 @@
     const ts = b.templates || [];
     if (!ts.length) fail(400, '至少要留一套陣容');
     if (ts.length > 20) fail(400, '陣容最多 20 套');
-    ts.forEach(t => { if ((t.teams || []).length > 10) fail(400, '一套陣容最多 10 隊'); t.id = t.id || 't' + Date.now().toString(36); t.name = String(t.name || '陣容').slice(0, 20); });
+    ts.forEach(t => { if ((t.teams || []).length > 10) fail(400, '一套陣容最多 10 隊');
+      const per = {}; (t.teams || []).forEach(x => { per[x.group || ''] = (per[x.group || ''] || 0) + 1; });
+      const over = Object.entries(per).find(([, n]) => n > 5); if (over) fail(400, `「${t.name || '陣容'}」的「${over[0] || '未分群'}」有 ${over[1]} 隊，每團最多 5 隊`); t.id = t.id || 't' + Date.now().toString(36); t.name = String(t.name || '陣容').slice(0, 20); });
     const ids = new Set(ts.map(t => t.id)), d = Object.fromEntries(Object.entries(b.template_defaults || {}).filter(([, v]) => ids.has(v)));
     for (const k of ['約戰', '幫戰']) if (!d[k]) d[k] = ts[0].id;
     return setKv('templates', { templates: ts, template_defaults: d });

@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>塵煙似夢</title>
-<link rel="icon" type="image/svg+xml" href="static/logo.svg">
 <meta name="ui-version" content="__static__">
 <link rel="stylesheet" href="static/style.css?v=1797009511">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="static/theme.css">
 </head>
 <body>
@@ -28,9 +30,8 @@
   </div></div>
   <div v-if="multi && !auth.logged_in" class="login bg">
     <sky-bg></sky-bg>
-    <site-foot></site-foot>
     <div class="login-card">
-      <img class="login-logo" src="static/logo.svg" alt="">
+      
       <h1>塵煙似夢</h1>
       <div class="login-sub">逆水寒幫戰管理系統</div>
       <p class="muted">排表、請假、結算、錄屏與福利計分，一個地方搞定。</p>
@@ -47,9 +48,8 @@
   <!-- 多幫會:選擇、申請、加入、平台審核 -->
   <div v-else-if="multi && (!auth.ok || onb.show)" class="login onb bg">
     <sky-bg></sky-bg>
-    <site-foot></site-foot>
     <div class="onb-box wide login-card" :class="{xl: onb.admin}">
-      <div class="onb-top"><img class="onb-logo" src="static/logo.svg" alt=""><h1><span class="gname">塵煙似夢</span></h1>
+      <div class="onb-top"><h1><span class="gname">塵煙似夢</span></h1>
         <span class="grow"></span><span class="muted">{{ auth.user && auth.user.name }}</span>
         <button v-if="auth.ok" class="btn" @click="onb.show=false">回到幫會</button>
         <button class="btn" @click="logout">登出</button></div>
@@ -269,7 +269,6 @@
 
   <!-- 單幫會登入 -->
   <div v-else-if="auth.required && !auth.ok" class="login">
-    <site-foot></site-foot>
     <form @submit.prevent="login">
       <h1><span class="gname">塵煙似夢 - 逆水寒幫戰管理系統</span></h1>
       <p class="muted">請輸入幫會共用密碼</p>
@@ -281,14 +280,14 @@
 
   <template v-else>
   <header class="top">
-    <h1><img class="hd-logo" src="static/logo.svg" alt=""><span v-if="guild" class="gname"><template v-for="(p, j) in nameParts(guild)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></span><small v-if="guild !== '塵煙似夢'">塵煙似夢</small></h1>
+    <h1><span v-if="guild" class="gname"><template v-for="(p, j) in nameParts(guild)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></span><small v-if="guild !== '塵煙似夢'">塵煙似夢</small></h1>
     <nav>
       <button v-for="t in visibleTabs" :key="t.id" :data-tour="'tab-' + t.id" :class="{on: tab===t.id || (tab==='locked' && lockedId===t.id), locked: t.locked}" @click="t.locked ? openLocked(t.id) : go(t.id)">
         <svg v-if="t.locked" class="lock-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{{ t.name }}<small v-if="trialLeft(t.id)" class="trial-tag">試用剩 {{ trialLeft(t.id) }} 天</small>
       </button>
     </nav>
     <span class="grow"></span>
-    <span class="hd-tools"><button v-if="!multi && auth.required" class="btn ghost sm" title="登出" @click="logout">登出</button><button class="btn ghost sm tour-help" title="操作導覽" @click="startTour(true)">? 導覽</button>
+    <span class="hd-tools"><button v-if="!multi && auth.required" class="btn ghost sm" title="登出" @click="logout">登出</button>
     <button v-if="multi && !auth.demo" class="btn ghost sm mail-btn" :class="{'ann-pulse': auth.announce_unread}" title="公告更新" @click="openAnnounce"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg><i v-if="auth.announce_unread" class="dot"></i></button>
     <button v-if="multi && !auth.demo" class="btn ghost sm mail-btn" title="站內訊息" @click="openInbox"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><i v-if="auth.feedback_unread" class="dot"></i></button></span>
     <div v-if="multi" class="who">
@@ -519,8 +518,6 @@
 
     <!-- 匯出用排表圖(畫面外) -->
     <div v-if="exporting && ev" id="poster" class="poster" :class="[exportMode, {'has-info': posterHasInfo, compact: !posterHasInfo, light: shareOpts.light, dk: !shareOpts.light, nb: !shareOpts.bold}]">
-      <img v-for="(top, i) in (exportMode === 'tall' ? [27, 73] : [50])" :key="'wm' + i" class="p-wm" :src="logoPng" alt="" :style="{top: top + '%'}">
-      <div class="p-corner"><img :src="logoPng" alt=""><b>塵煙似夢</b></div>
       <h2>{{ posterDate(ev.date) }}{{ ev.time ? ' ' + ev.time : '' }} <template v-for="(p, j) in nameParts(guild)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template> {{ posterMatch(ev) }}</h2>
       <div v-for="g in teamGroups" :key="g.name" class="p-group" :class="{def: g.teams[0] && g.teams[0].team.kind === 'defense'}">
         <h3>{{ g.name }}<small v-if="cmdText(g.name)">指揮：{{ cmdText(g.name) }}</small></h3>
@@ -543,12 +540,6 @@
           <div class="p-names"><span v-for="m in posterBench" :key="m.id" class="p-chip"><i :style="{background: CLS[m.cls]}"></i><b v-if="isClubMember(m)" class="p-club">俱</b>{{ m.name }}<small>{{ m.cls }}</small></span><em v-if="!posterBench.length">無</em></div></div>
         <div v-if="shareOpts.leave" class="p-list"><b>請假（{{ posterLeave.length }}）</b>
           <div class="p-names"><span v-for="m in posterLeave" :key="m.id" class="p-chip"><i :style="{background: CLS[m.cls]}"></i>{{ m.name }}</span><em v-if="!posterLeave.length">無</em></div></div>
-      </div>
-      <div class="p-foot">
-        <img class="p-logo" :src="logoPng" alt="">
-        <div class="p-brand"><b>塵煙似夢</b><span>逆水寒幫戰管理系統</span></div>
-        <span class="grow"></span>
-        <span class="p-url">rostar.goodapp.app</span>
       </div>
     </div>
   </section>
@@ -676,15 +667,15 @@
         <select :value="row.items[0].t.kind" @change="tplSetKind(ri, $event.target.value)"><option value="attack">進攻</option><option value="defense">防守</option></select>
         <div class="lu-count">
           <button class="btn sm" :disabled="row.items.length <= 1" @click="tplSetCount(ri, row.items.length - 1)">−</button>
-          <input type="number" min="1" :max="MAX_TEAMS" :value="row.items.length" @change="tplSetCount(ri, $event.target.value)">
-          <button class="btn sm" :disabled="T.teams.length >= MAX_TEAMS" @click="tplSetCount(ri, row.items.length + 1)">＋</button>
+          <input type="number" min="1" :max="MAX_PER_GROUP" :value="row.items.length" @change="tplSetCount(ri, $event.target.value)">
+          <button class="btn sm" :disabled="T.teams.length >= MAX_TEAMS || row.items.length >= MAX_PER_GROUP" @click="tplSetCount(ri, row.items.length + 1)">＋</button>
           <span class="muted">隊</span>
         </div>
         <button class="btn sm danger ghost" @click="tplDelGroup(ri)">刪除此團</button>
       </div>
       <div class="lu-gadd">
         <button class="btn sm" :disabled="T.teams.length >= MAX_TEAMS" @click="tplAddGroup">＋ 新增一團</button>
-        <span class="muted">要 3-3-4、6-4 這類配比，直接改每團的隊數就好；全部最多 {{ MAX_TEAMS }} 隊。</span>
+        <span class="muted">每團最多 {{ MAX_PER_GROUP }} 隊，全部最多 {{ MAX_TEAMS }} 隊。</span>
       </div>
     </details>
     <div class="row start lu-memb">
@@ -1309,7 +1300,6 @@
       <p class="muted small">送出後站長會跟你聯絡，開通後會在「我的幫會」收到通知。選「之後再說」，兩週後會再提醒一次。</p>
       <div class="row"><button type="button" class="btn" @click="btPromoLater">之後再說</button><button type="button" class="btn primary" :disabled="mgBusy" @click="btPromoApply">申請測試戰報</button></div>
     </div></div>
-  <site-foot></site-foot>
 
   <!-- 助一臂之力 -->
   <div v-if="supportTab==='sponsor'" class="modal" @click.self="supportTab=''"><div class="dlg sx-dlg">
@@ -1794,8 +1784,6 @@
   <!-- 發布後:貼內容 -->
   <!-- 月結算、抽獎名單的出圖(畫面外) -->
   <div v-if="cardRender && card.data" id="cardbox" class="poster cardbox" :style="{width: card.data.width + 'px'}">
-    <img class="p-wm" :src="logoPng" alt="" style="top: 50%">
-    <div class="p-corner"><img :src="logoPng" alt=""><b>塵煙似夢</b></div>
     <h2>{{ card.data.title }}</h2>
     <p class="cd-sub">{{ card.data.sub }}</p>
     <div v-if="card.data.kind==='month'" class="cd-cols">
@@ -1828,12 +1816,6 @@
         <h3>{{ p.name }}<small>{{ p.note }}</small></h3>
         <div class="p-names"><span v-for="w in p.names" :key="w.id" class="p-chip"><i :style="{background: w.color}"></i>{{ w.name }}<b v-if="w.held" class="cd-held">保留</b></span><em v-if="!p.names.length">無</em></div>
       </div>
-    </div>
-    <div class="p-foot">
-      <img class="p-logo" :src="logoPng" alt="">
-      <div class="p-brand"><b>塵煙似夢</b><span>逆水寒幫戰管理系統</span></div>
-      <span class="grow"></span>
-      <span class="p-url">rostar.goodapp.app</span>
     </div>
   </div>
   <div v-if="card.open" class="modal" @click.self="card.open=false"><div class="dlg wide">

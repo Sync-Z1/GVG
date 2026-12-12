@@ -4,7 +4,8 @@ const CLS = {
   潮光: '#2bb3d6', 碎夢: '#a6e8cf', 玄機: '#e6d44f', 滄瀾: '#3f5fd6', 素問: '#ef8fb8',
 };
 const BT_OV_COLS = [{ k: 'kill', t: '擊敗' }, { k: 'assist', t: '助攻' }, { k: 'dp', t: '人傷' }, { k: 'db', t: '塔傷' }, { k: 'heal', t: '治療' }, { k: 'taken', t: '承傷' }, { k: 'down', t: '重傷' }, { k: 'hq', t: '化羽/清泉' }, { k: 'burn', t: '焚骨' }, { k: 'res', t: '資源' }];
-const MAX_TEAMS = 10;   // 一套陣容的小隊總數上限,後端也會檢查
+const MAX_TEAMS = 10;
+const MAX_PER_GROUP = 5;   // 陣容:每一團最多幾隊   // 一套陣容的小隊總數上限,後端也會檢查
 const PLAYED_SET = ['準時上場', '遲到', '替補上場'];
 // 沒開通的進階功能:給幫主看的介紹與「示範資料」(純前端的假資料,不碰幫會真實資料)
 // 多幫管理使用說明(名冊頁「多幫管理使用說明」按鈕開啟);內容與 docs/GROUPS-GUIDE.md 的幫主段落一致,改動時兩邊一起改
@@ -77,7 +78,7 @@ const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-mo
 const today = () => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
 // 頁尾版權(登入頁、引導頁、主畫面共用)
-const SITE_FOOT = { template: '<p class="site-foot">版權所有 © 2026 塵煙似夢 ｜ 技術支持：starmewverse</p>' };
+const SITE_FOOT = { render: () => null };
 // 表情符號選單:放在輸入框(textarea 或 input)的正後面,點一個就插入游標位置。名稱用來搜尋(中文關鍵字)。
 const EMOJI_SETS = [
   { n: '常用', l: '😂 笑哭;🤣 笑翻;👍 讚;❤️ 愛心 心;🙏 感謝 拜託;🎉 慶祝 恭喜;👀 看;😭 哭;🥺 拜託 可憐;✨ 閃亮;💪 加油 肌肉;🔥 火 熱;🤝 握手 合作;😆 開心;😊 微笑;🫡 敬禮 收到;💯 一百 滿分;✅ 完成 好;❓ 問號;🤔 思考' },
@@ -188,7 +189,7 @@ Vue.createApp({
       draws: [], stage: null,
       lk: { names: '', prizes: [{ name: '', qty: 1 }], noRepeat: true, won: [] },
       supportTab: '', poolFilt: (() => { try { return localStorage.getItem('nsh.poolFilt') === '1'; } catch (e) { return false; } })(), bu: null, inboxOpen: false, annOpen: false, annCard: null, annList: [], annSeen: 0, annExp: {}, annAdmExp: {}, annNew: { title: '', body: '', busy: false }, annEdit: null, askDlg: null, pairDlg: null, sxMin: false, admTab: 'guilds', fbFilter: 'todo', fbSel: null, support: { sponsor_url: '', contact: 'starmewverse' }, fb: { kind: '建議', body: '', busy: false }, fbList: [], fbMine: [], reply: {}, mineMsg: {}, sp: { amount: 500, display: 'nickname', nickname: '', guildName: '', message: '', pub: true, busy: false }, spList: null,
-      imOpen: false, imFilter: '', imKind: '', imText: '', imRows: null, imBusy: false, imBlocks: null, imBlock: 0, imFileName: '', rq: '', rcls: '', rkind: '', onlyPending: false, onlySponsor: false, GUILD_CAP: 80, MAX_TEAMS, BT_OV_COLS, addMemberOpen: false, nm: { name: '', cls: '素問', position: '幫眾', source: '', gid: '', cid: '', ext: false },
+      imOpen: false, imFilter: '', imKind: '', imText: '', imRows: null, imBusy: false, imBlocks: null, imBlock: 0, imFileName: '', rq: '', rcls: '', rkind: '', onlyPending: false, onlySponsor: false, GUILD_CAP: 80, MAX_TEAMS, MAX_PER_GROUP, BT_OV_COLS, addMemberOpen: false, nm: { name: '', cls: '素問', position: '幫眾', source: '', gid: '', cid: '', ext: false },
       groups: { enabled: false, guilds: [], clubs: [] }, mgSent: '', btSent: '', btAbsentN: 4, btLabels: {}, btIgnored: {}, settleBt: [], recon: null, btDownHigh: 1.5, btLow: 0.6, btKind: 'same', btPromo: false, btWarnOff: false, btTypes: [], btPlayerCols: [{ k: 'kill', l: '擊敗' }, { k: 'assist', l: '助攻' }, { k: 'dp', l: '人傷' }, { k: 'db', l: '塔傷' }, { k: 'heal', l: '治療' }, { k: 'down', l: '重傷' }, { k: 'hq', l: '化羽/清泉' }], BT_FREE_UNTIL: '2026-12-31', mgBusy: false, mgHelpSeen: true, newVersion: false, groupHelp: GROUP_HELP, groupHelpOpen: false, accScope: {}, mgrp: '', dgrp: [], rgrp: '', customRules: [], pgf: '', showOffScope: false, saveTpl: null, saveTplBusy: false, clsOrd: null, clsBusy: false, clsDrag: null, CLASS_DEFAULT: Object.keys(CLS), evEdit: null, evEditBusy: false, scopeOpen: false, scopeDraft: [], rgid: '', rcid: '', newIds: [], onlyNew: false, grpOpen: false, gdraft: null, grpBusy: false,   // 多幫管理(幫別 + 俱樂部,選配):rgid/rcid 是名冊篩選,'-' 代表「無」
       showExternal: false, showClub: false, nmBoard: false, poolPrefs: { on: {}, hide: [] }, poolSet: null, poolSetBusy: false,   // poolPrefs:幫主設定的候補名單預設勾選/隱藏;poolSet:設定視窗草稿   // nmBoard:新增成員視窗是從排表頁開的(新增後直接選取,點位置就排進去)
       R: null, TL: null, tpIdx: 0, altPick: null, luDetail: null, toast: null,
@@ -480,7 +481,6 @@ Vue.createApp({
       try { this.support = await this.api('GET', '/api/support'); } catch (e) { /* 感謝名單讀不到就不顯示 */ }
       await this.loadEvents();
       if (this.curId) await this.loadEvent(this.curId);
-      this.startTour(false);
     },
     // ---------- 操作導覽(依身分顯示不同流程;只存在這個瀏覽器,看過就不再自動跳出) ----------
     tourKey() { return 'nsh.tour.v1:' + (this.multi ? ((this.auth.user && this.auth.user.id) || '') + ':' + (this.auth.guild_id || '') : 'single'); },
@@ -1612,7 +1612,7 @@ Vue.createApp({
     posterCols(n) { return n <= 6 ? Math.max(3, n) : Math.ceil(n / 2); },   // 一團一橫排(最多 6 隊一排,超過才對半折成兩排);兩隊的團也用 3 欄寬
     posterColsAll() { return Math.max(3, ...this.teamGroups.map(g => this.posterCols(g.teams.length))); },   // 全部團用同一個欄數,小隊卡片寬度才會一樣;人少的那排留空位
     async ensureLogoPng() {   // html2canvas 畫不出 SVG 圖片,先轉成 PNG(data:)再放進匯出圖
-      if (this.logoPng) return;
+      return;   // 不放 logo
       try {
         const img = new Image(); img.src = 'static/logo.svg'; await img.decode();
         const cv = document.createElement('canvas'); cv.width = cv.height = 256;
@@ -2796,7 +2796,8 @@ Vue.createApp({
     tplSetCount(ri, n) {
       const row = this.lineupRows[ri], cur = row.items.length, total = this.T.teams.length;
       n = Math.round(Number(n)); if (!Number.isFinite(n)) return;
-      n = Math.max(1, Math.min(n, cur + (MAX_TEAMS - total)));
+      if (n > MAX_PER_GROUP) this.say(`每團最多 ${MAX_PER_GROUP} 隊`, 'err');
+      n = Math.max(1, Math.min(n, MAX_PER_GROUP, cur + (MAX_TEAMS - total)));
       if (n === cur) { this.$forceUpdate(); return; }
       const idx = row.items.map(it => it.ti), items = this.tplItems(), last = idx[idx.length - 1];
       if (n > cur) {
