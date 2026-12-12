@@ -1,0 +1,1933 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>塵煙似夢</title>
+<link rel="icon" type="image/svg+xml" href="static/logo.svg">
+<meta name="ui-version" content="__static__">
+<link rel="stylesheet" href="static/style.css?v=1797009511">
+<link rel="stylesheet" href="static/theme.css">
+</head>
+<body>
+<div id="app" v-cloak>
+
+  <!-- 多幫會:Discord 登入 -->
+  <div v-if="demoAsk && multi && !auth.logged_in" class="modal" @click.self="demoAsk = false"><div class="dlg demo-dlg" role="dialog" aria-modal="true">
+    <h3>訪客試用說明</h3>
+    <p>不用登入就能操作排表，看看塵煙似夢怎麼用</p>
+    <ul class="demo-list">
+      <li><b>試用 3 小時</b>：系統會替你準備一個「示範幫會」（虛構的成員與一場約戰），時間到就整個清除，不會留下任何資料</li>
+      <li><b>受限制的功能</b>：要連到你的 Discord 頻道、需要頻道權限的功能不開放，包含同步請假、投票匯入、錄屏掃描、綁定 Discord 帳號</li>
+      <li><b>也不開放</b>：成員權限管理、站內訊息</li>
+      <li>想用在自己的幫會，請用 Discord 登入申請</li>
+    </ul>
+    <p v-if="demoErr" class="err">{{ demoErr }}</p>
+    <div class="row"><button class="btn" @click="demoAsk = false">取消</button><span class="grow"></span>
+      <button class="btn primary" :disabled="demoBusy" @click="startDemo">{{ demoBusy ? '準備中…' : '開始試用' }}</button></div>
+  </div></div>
+  <div v-if="multi && !auth.logged_in" class="login bg">
+    <sky-bg></sky-bg>
+    <site-foot></site-foot>
+    <div class="login-card">
+      <img class="login-logo" src="static/logo.svg" alt="">
+      <h1>塵煙似夢</h1>
+      <div class="login-sub">逆水寒幫戰管理系統</div>
+      <p class="muted">排表、請假、結算、錄屏與福利計分，一個地方搞定。</p>
+      <a class="btn-discord" href="/auth/discord/login">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>
+        使用 Discord 登入
+      </a>
+      <button class="btn demo-btn" @click="demoAsk = true">先不登入，訪客試用</button>
+      <p v-if="loginFailed" class="err">登入失敗，請再試一次。</p>
+      <p class="login-note">首次登入後，可選擇加入現有幫會，或為你的幫會建立管理。</p>
+    </div>
+  </div>
+
+  <!-- 多幫會:選擇、申請、加入、平台審核 -->
+  <div v-else-if="multi && (!auth.ok || onb.show)" class="login onb bg">
+    <sky-bg></sky-bg>
+    <site-foot></site-foot>
+    <div class="onb-box wide login-card" :class="{xl: onb.admin}">
+      <div class="onb-top"><img class="onb-logo" src="static/logo.svg" alt=""><h1><span class="gname">塵煙似夢</span></h1>
+        <span class="grow"></span><span class="muted">{{ auth.user && auth.user.name }}</span>
+        <button v-if="auth.ok" class="btn" @click="onb.show=false">回到幫會</button>
+        <button class="btn" @click="logout">登出</button></div>
+
+      <div v-if="obNotes.length && !onb.admin" class="ob-notes">
+        <div v-for="(n, i) in obNotes" :key="i" class="ob-note"><b><template v-for="(p, j) in nameParts(n.title)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></b><span><span v-for="(line, k) in n.text.split('\n')" :key="k" class="ob-line"><template v-for="(p, j) in nameParts(line)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></span></span></div>
+      </div>
+      <template v-if="!onb.admin">
+        <template v-if="!auth.guilds.length">
+          <h3 class="welcome">歡迎，{{ auth.user && auth.user.name }}!</h3>
+          <p class="muted">請選擇你的身分：</p>
+        </template>
+        <h3 v-else>我的幫會</h3>
+        <div v-for="g in auth.guilds" :key="g.id" class="onb-row">
+          <b><template v-for="(p, j) in nameParts(g.name)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></b><span class="tag">{{ g.role_name }}</span><span class="tag" :class="{gold: g.status==='active', red: g.status==='rejected'}">{{ statusText(g.status) }}</span>
+          <span v-if="g.status==='pending'" class="muted">請加我的 DC : <b class="dc">starmewverse</b> 加速審核 ( ˶ˊᵕˋ˶ )</span><span v-if="g.waiting" class="tag warn">等幫主核准</span><span v-else-if="!g.in_server" class="tag red">你已不在這個 Discord 伺服器</span>
+          <span class="grow"></span>
+          <button v-if="(g.status==='active' || g.status==='suspended') && !g.waiting && g.in_server" class="btn primary" @click="enterGuild(g.id)">進入</button>
+        </div>
+
+        <div class="choice-grid">
+          <section class="choice">
+            <div class="choice-head"><span class="choice-ico"><svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="19" opacity=".5"/><circle cx="24" cy="24" r="12" stroke-dasharray="2 4" opacity=".6"/><path d="M24 12 L27.4 19.6 L35.7 20.5 L29.5 26 L31.3 34.2 L24 30 L16.7 34.2 L18.5 26 L12.3 20.5 L20.6 19.6 Z" fill="currentColor"/></svg></span><h3>我是幫主（建立幫會）</h3></div>
+            <p class="muted">送出申請，平台審核後即可使用。</p>
+            <div v-if="auth.manageable && !auth.manageable.length && !auth.superadmin" class="warn no-server">
+              <p v-if="!auth.server_count">目前登入的 Discord 帳號「{{ auth.user && auth.user.name }}」沒有加入任何伺服器，很可能登入到別的帳號了。請換成你管理伺服器的那個帳號。</p>
+              <p v-else>目前登入的 Discord 帳號「{{ auth.user && auth.user.name }}」在 {{ auth.server_count }} 個伺服器裡，但都不是擁有者，也沒有「管理伺服器」權限。請伺服器擁有者或管理員來申請，或請他給你「管理伺服器」權限後重新登入。</p>
+              <button class="btn sm" @click="switchAccount">用其他 Discord 帳號登入</button>
+            </div>
+            <label v-if="(auth.servers || []).length" class="svpick">選擇你的 Discord 伺服器
+              <select v-model="onb.pick" @change="pickServer">
+                <option value="">請選擇…</option>
+                <option v-for="s in auth.servers" :key="s.id" :value="s.id">{{ s.name || s.id }}</option>
+                <option value="other">不在清單裡，我自己輸入 ID</option>
+              </select>
+            </label>
+            <input v-model="onb.name" maxlength="20" placeholder="幫會名稱" @input="onb.err = ''">
+            <input v-if="!(auth.servers || []).length || onb.other" v-model="onb.dgid" placeholder="Discord 伺服器 ID" @input="onb.err = ''">
+            <p class="apply-dc">送出申請後，請加我的<br>DC : <b class="dc">starmewverse</b><br>加速審核直接通知你 ( ˶ˊᵕˋ˶ )</p>
+            <button class="btn primary" :disabled="onb.busy || !onb.name.trim() || !onb.dgid.trim()" @click="applyGuild">{{ onb.busy ? '送出中…' : '送出申請' }}</button>
+            <p v-if="onb.err" class="err onb-err">{{ onb.err }}</p>
+            <p class="muted small">需為伺服器擁有者或管理員。通過後要把機器人加進伺服器與請假、錄屏頻道，才能同步（通過後會給你連結與說明）。</p>
+          </section>
+          <section class="choice">
+            <div class="choice-head"><span class="choice-ico"><svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 33 L22 15 L39 24 L30 40 Z" opacity=".75"/><path d="M22 15 L30 40" opacity=".45"/><circle cx="9" cy="33" r="3.2" fill="currentColor"/><circle cx="22" cy="15" r="3.6" fill="currentColor"/><circle cx="39" cy="24" r="3.2" fill="currentColor"/><circle cx="30" cy="40" r="3.2" fill="currentColor"/></svg></span><h3>我是成員 / 共同管理者</h3></div>
+            <p class="muted">向幫主要邀請碼，貼上即可加入。</p>
+            <input v-model="onb.code" placeholder="貼上邀請碼" @keyup.enter="joinGuild" @input="onb.jerr = ''">
+            <button class="btn primary" :disabled="onb.busy || !onb.code.trim()" @click="joinGuild">加入幫會</button>
+            <p v-if="onb.jerr" class="err onb-err">{{ onb.jerr }}</p>
+            <button v-if="onb.jerr && onb.jerr.includes('不在這個幫會的 Discord')" class="btn" @click="relogin">我已加入伺服器，重新檢查</button>
+            <p class="muted small">需先加入該幫會的 Discord 伺服器。</p>
+          </section>
+        </div>
+        <div class="login-note tip">
+          <svg class="tip-ico" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 2 L14.2 9.8 L22 12 L14.2 14.2 L12 22 L9.8 14.2 L2 12 L9.8 9.8 Z"/></svg>
+          <div>卡關了嗎？直接問我吧 DC : <b class="dc">starmewverse</b></div>
+        </div>
+        <p v-if="auth.superadmin" style="margin-top:18px"><button class="btn" @click="loadAdmin">平台管理（審核申請）</button></p>
+      </template>
+
+      <template v-else>
+        <h3>平台管理</h3>
+        <p><button class="btn" @click="onb.admin=false; if (auth.ok) onb.show=false">返回</button> <button class="btn" @click="loadAdmin">重新整理</button></p>
+        <div class="adm-tabs">
+          <button :class="{on: admTab==='guilds'}" @click="admTab='guilds'">幫會審核<i v-if="onb.sum && onb.sum.pending" class="dot"></i></button>
+          <button :class="{on: admTab==='inbox'}" @click="admTab='inbox'">站內信<span v-if="fbTodo" class="adm-n">{{ fbTodo }}</span></button>
+          <button :class="{on: admTab==='sponsors'}" @click="admTab='sponsors'; loadSponsors()">贊助紀錄</button>
+          <button :class="{on: admTab==='announce'}" @click="admTab='announce'; loadAnnAdmin()">公告</button>
+          <button :class="{on: admTab==='bu'}" @click="admTab='bu'; loadBattleUsage()">戰報用量</button>
+        </div>
+        <template v-if="admTab==='bu'">
+          <h3 class="fb-h">戰報用量<small class="muted"> 只算正式幫會，示範的假戰報不計</small></h3>
+          <p v-if="!bu" class="muted">讀取中…</p>
+          <template v-else>
+            <div class="bu-sum"><div><b>{{ bu.summary.enabled }}</b><small>已開通幫會</small></div><div><b>{{ bu.summary.used }}</b><small>有上傳過的幫會</small></div><div><b>{{ bu.summary.active30 }}</b><small>近 30 天有上傳</small></div><div><b>{{ bu.summary.asked_only }}</b><small>申請中還沒開通</small></div><div><b>{{ bu.summary.battles }}</b><small>累計場數</small></div><div><b>{{ bu.summary.last30 }}</b><small>近 30 天場數</small></div></div>
+            <h4>每週上傳場數（全站）</h4>
+            <div class="bu-weeks"><div v-for="w in bu.weeks" :key="w.week" class="bu-w"><span class="bu-bar" :style="{height: (w.n ? Math.max(6, w.n / Math.max(1, ...bu.weeks.map(x => x.n)) * 70) : 2) + 'px'}"></span><b>{{ w.n }}</b><small>{{ w.week.slice(5) }}</small></div></div>
+            <p v-if="!bu.rows.length" class="muted">還沒有任何幫會開通或申請戰報。</p>
+            <div v-else class="tbl-wrap"><table class="tbl"><thead><tr><th>幫會</th><th>狀態</th><th>累計場數</th><th>近 30 天</th><th>最近上傳</th><th>連到排表</th><th>內推</th><th>對手數</th></tr></thead>
+              <tbody><tr v-for="r in bu.rows" :key="r.id"><td><b>{{ r.name }}</b></td>
+                <td><span v-if="r.on==='perm'" class="tag gold">已開通</span><span v-else-if="r.on==='trial'" class="tag gold">試用到 {{ r.trial_until.slice(5) }}</span><span v-else-if="r.asked" class="tag">申請中</span><span v-else class="tag">未開通</span></td>
+                <td>{{ r.battles }}</td><td :class="{muted: !r.last30}">{{ r.last30 }}</td><td>{{ r.last || '—' }}</td><td>{{ r.linked }}</td><td>{{ r.internal }}</td><td>{{ r.opponents }}</td></tr></tbody></table></div>
+            <p class="muted">判斷參考：開通了卻沒上傳的幫會，可以主動問問卡在哪；近 30 天持續上傳的才是真的在用。</p>
+          </template>
+        </template>
+        <template v-if="admTab==='announce'">
+          <h3 class="fb-h">公告更新<small class="muted"> 發布後，所有人的喇叭圖示會出現紅點</small></h3>
+          <div class="ann-admin">
+          <form class="ann-form" @submit.prevent="postAnnounce">
+            <input v-model="annNew.title" maxlength="60" placeholder="標題（例：新增副職業功能）" required>
+            <textarea v-model="annNew.body" maxlength="2000" rows="14" placeholder="內容：這次更新了什麼、怎麼用" required></textarea>
+            <button class="btn primary" :disabled="annNew.busy">發布公告</button>
+          </form>
+            <div class="ann-published">
+          <h4 class="ann-pub-h">已發布的公告<span class="grow"></span><button type="button" class="btn ghost sm" @click="annAdmAll(true)">全部展開</button><button type="button" class="btn ghost sm" @click="annAdmAll(false)">全部收合</button></h4>
+          <p v-if="!annList.length" class="muted">還沒有公告</p>
+          <div v-for="a in annList" :key="a.id" class="fb-item">
+            <div class="fb-meta ann-adm-h" @click="annAdmToggle(a)"><span class="ann-arrow">{{ annAdmExp[a.id] ? '▾' : '▸' }}</span><b>{{ a.title }}</b><span class="muted">{{ annTime(a.created_at).slice(0,16) }}</span><span class="grow"></span><button class="btn ghost sm" @click.stop="editAnnounce(a)">編輯</button><button class="btn danger ghost sm" @click.stop="deleteAnnounce(a)">刪除</button></div>
+            <form v-if="annEdit && annEdit.id === a.id" class="ann-form ann-edit" @submit.prevent="saveAnnounce">
+              <input v-model="annEdit.title" maxlength="60" required>
+              <textarea v-model="annEdit.body" maxlength="2000" rows="12" required></textarea>
+              <div class="row"><span class="muted small">存在原本這則上，不會再提醒大家一次</span><span class="grow"></span><button type="button" class="btn" @click="annEdit = null">取消</button><button class="btn primary" :disabled="annEdit.busy">儲存修改</button></div>
+            </form>
+            <p v-else-if="annAdmExp[a.id]" class="fb-body">{{ a.body }}</p>
+          </div>
+            </div>
+          </div>
+        </template>
+        <template v-if="admTab==='guilds'">
+        <div v-if="onb.sum" class="adm-sum">
+          <div><small>幫會</small><b>{{ onb.sum.total }}</b></div>
+          <div><small>使用中</small><b>{{ onb.sum.active }}</b></div>
+          <div :class="{hot: onb.sum.pending}"><small>待審核</small><b>{{ onb.sum.pending }}</b></div>
+          <div title="擁有幫會的人"><small>幫主</small><b>{{ onb.sum.owners }}</b></div>
+          <div title="在某個幫會名單內、不是幫主的人"><small>成員</small><b>{{ onb.sum.members }}</b></div>
+          <div title="登入過、但還沒建立或加入任何幫會的人"><small>尚未加入幫會</small><b>{{ onb.sum.unjoined }}</b></div>
+          <div title="按下「開始試用」的累計次數"><small>訪客試用累計</small><b>{{ onb.sum.demo_total }}</b></div>
+          <div title="今天 / 近 7 天 的試用次數"><small>今日 / 近7天</small><b>{{ onb.sum.demo_today }} / {{ onb.sum.demo_week }}</b></div>
+        </div>
+        <div class="onb-row"><label class="check"><input type="checkbox" v-model="onlySponsor"> 只看有贊助的幫會（{{ (onb.sum && onb.sum.sponsors) || 0 }}）</label></div>
+        <div v-for="g in onb.list.filter(x => !onlySponsor || x.sponsor)" :key="g.id" class="adm-card">
+          <div class="onb-row nb">
+            <div class="grow"><b><template v-for="(p, j) in nameParts(g.name)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></b> <span v-if="g.sponsor" class="tag gold">💛 贊助</span> <span class="tag" :class="{gold: g.status==='active', red: g.status==='rejected'}">{{ statusText(g.status) }}</span>
+              <div class="muted">申請人 {{ g.owner_name || g.owner_id }}・伺服器 {{ g.discord_guild_id }}・申請 {{ (g.created_at||'').slice(0,10) }}</div>
+              <div v-if="g.status==='active' || g.status==='suspended'" class="muted">名冊 {{ g.roster || 0 }} 人・場次 {{ g.events || 0 }}・有權限的幹部 {{ g.people }} 人・最後活動 {{ ago(g.last_activity) }}・{{ g.db_kb || 0 }} KB</div></div>
+            <button v-if="g.status!=='active'" class="btn primary sm" @click="adminDo(g,'approve')">{{ g.status==='suspended' ? '恢復' : '核准' }}</button>
+            <button v-if="g.status==='pending'" class="btn danger ghost sm" @click="adminDo(g,'reject')">拒絕</button>
+            <button v-if="g.status==='rejected'" class="btn danger ghost sm" @click="deleteApplication(g)">刪除申請</button>
+            <button class="btn sm" @click="toggleAdminOpen(g)">{{ onb.open===g.id ? '收起' : '詳細' }}</button>
+          </div>
+          <div v-if="onb.open===g.id" class="adm-detail">
+            <div class="feat-box">
+              <b>戰報</b><small class="muted">（測試期到 12/31 免費；幫主申請後在這裡按「開通到 12/31」，到期自動關閉，資料會保留；12/31 之後依測試狀況再決定是否開放）</small>
+              <div class="feat-line"><label class="check"><input type="checkbox" :checked="(g.features||[]).includes('battle')" @change="toggleFeature(g, 'battle', $event.target.checked, $event.target)"> 永久開通戰報</label>
+                <span v-if="g.trials && g.trials.battle" class="tag gold">試用至 {{ g.trials.battle }}</span>
+                <span class="grow"></span>
+                <button v-if="!(g.features||[]).includes('battle')" class="btn sm" @click="trial(g, 'battle', 0, BT_FREE_UNTIL)">{{ g.trials && g.trials.battle ? '重設為' : '開通到' }} {{ BT_FREE_UNTIL.slice(5).replace('-', '/') }}</button>
+                <button v-if="g.trials && g.trials.battle" class="btn ghost sm" @click="trial(g, 'battle', 0)">結束試用</button></div>
+            </div>
+            <div class="feat-box">
+              <b>月訂</b><small class="muted">（排表檢查、一鍵建議排表一起開、一起到期；續訂接在到期日後面<template v-if="!auth.pro_locked">。目前 NSH_LOCK_PRO=0，對全部幫會開放</template>)</small>
+              <div class="feat-line">
+                <span v-if="proPerm(g)" class="tag gold">永久開通</span><span v-else-if="proEnd(g)" class="tag gold">到 {{ proEnd(g) }}</span><span v-else class="tag">沒有月訂</span>
+                <span class="grow"></span>
+                <button class="btn sm" @click="pro(g, 30)">+30 天</button><button class="btn sm" @click="pro(g, 365)">+1 年</button>
+                <button v-if="proEnd(g)" class="btn ghost sm" @click="pro(g, 0)">結束月訂</button>
+                <label class="check"><input type="checkbox" :checked="proPerm(g)" @change="toggleProPerm(g, $event.target.checked, $event.target)"> 永久開通（自用、贊助）</label></div>
+            </div>
+            <div v-if="!auth.features_locked" class="feat-box">
+              <b>其他選配功能</b><small class="muted">場次結算、月結算、抽獎、規則目前對全部幫會開放，不需要開通。日後要改成付費鎖定，請見 HANDOFF.md 的說明。</small>
+            </div>
+            <div v-else class="feat-box">
+              <b>其他選配功能</b><small class="muted">（排表、陣容、名冊預設都有。勾選=永久開通；試用到期會自動關閉）</small>
+              <div v-for="f in optionalPages.filter(x => !isPro(x.id))" :key="f.id" class="feat-line">
+                <label class="check"><input type="checkbox" :checked="(g.features||[]).includes(f.id)" @change="toggleFeature(g, f.id, $event.target.checked, $event.target)"> {{ f.name }}</label>
+                <span v-if="g.trials && g.trials[f.id]" class="tag gold">試用至 {{ g.trials[f.id] }}</span>
+                <span class="grow"></span>
+                <button v-if="!(g.features||[]).includes(f.id)" class="btn sm" @click="trial(g, f.id, 7)">{{ g.trials && g.trials[f.id] ? '再試用 7 天' : '試用 7 天' }}</button>
+                <button v-if="g.trials && g.trials[f.id]" class="btn ghost sm" @click="trial(g, f.id, 0)">結束試用</button>
+              </div>
+            </div>
+            <div v-if="g.status==='active' || g.status==='suspended'" class="onb-row"><label class="check"><input type="checkbox" :checked="!!g.groups_on" @change="toggleGroups(g, $event.target.checked, $event.target)"> 多幫管理（幫別 + 俱樂部）</label><small class="muted">開啟後名冊多「幫別」「俱樂部」兩欄；第一次開啟會自動轉換現有名冊</small></div>
+            <div class="onb-row"><label class="check"><input type="checkbox" :checked="!!g.sponsor" @change="toggleGuildSponsor(g, $event.target.checked)"> 有贊助的幫會</label></div>
+            <div v-if="g.status==='active'" class="onb-row"><button class="btn danger ghost sm" @click="adminDo(g,'suspend')">停用這個幫會…</button><small class="muted">停用後全幫會變唯讀，需輸入幫會名稱確認</small></div>
+            <div class="onb-row"><input v-model="g.note" maxlength="200" placeholder="平台備註（只有你看得到）"><button class="btn sm" @click="saveNote(g)">儲存備註</button></div>
+            <div v-for="m in onb.openMembers" :key="m.discord_id" class="onb-row">
+              <b>{{ m.username || m.discord_id }}</b><span class="tag">{{ m.role_name }}</span>
+              <span v-if="m.status==='pending'" class="tag warn">待核准</span><span v-if="!m.in_server" class="tag red">已不在伺服器</span>
+              <span class="grow"></span><span class="muted">{{ permText(m.perms) }}</span>
+            </div>
+          </div>
+        </div>
+        <p v-if="!onb.list.length" class="muted">目前沒有任何申請。</p>
+        </template>
+
+        <!-- 站內信:左邊清單、右邊對話,訊息多也不會亂 -->
+        <template v-if="admTab==='inbox'">
+          <div class="fbx">
+            <div class="fbx-list">
+              <div class="sx-chips c3"><button type="button" v-for="t in [['todo','待回覆'],['all','全部'],['closed','已結案']]" :key="t[0]" class="sx-chip" :class="{on: fbFilter===t[0]}" @click="fbFilter=t[0]">{{ t[1] }}<template v-if="t[0]==='todo' && fbTodo"> ({{ fbTodo }})</template></button></div>
+              <p v-if="!fbShown.length" class="sx-empty">{{ fbList.length ? '這個分類沒有訊息' : '還沒有人留言' }}</p>
+              <button v-for="f in fbShown" :key="f.id" class="fbx-row" :class="{on: fbCur && fbCur.id===f.id}" @click="fbSel=f.id">
+                <span class="fbx-r1"><span class="tag gold">{{ f.kind }}</span><b>{{ f.username || f.user_id }}</b><i v-if="!f.done && !f.closed" class="dot"></i></span>
+                <span class="fbx-pre">{{ msgPreview(f.msgs.length ? f.msgs[f.msgs.length-1].body : f.body) }}</span>
+                <small class="muted"><template v-for="(p, j) in nameParts(f.guild_name)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template>・{{ (f.msgs.length ? f.msgs[f.msgs.length-1].created_at : f.created_at).slice(0,16).replace('T',' ') }}</small>
+              </button>
+            </div>
+            <div class="fbx-detail">
+              <div v-if="!fbCur" class="sx-empty">從左邊選一則訊息</div>
+              <template v-else>
+                <div class="fbx-dh"><span class="tag gold">{{ fbCur.kind }}</span><b>{{ fbCur.username || fbCur.user_id }}</b><span class="muted"><template v-for="(p, j) in nameParts(fbCur.guild_name)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template>・{{ fbCur.created_at.slice(0,16).replace('T',' ') }}(UTC)</span>
+                  <span class="grow"></span><button class="btn sm" @click="feedbackClose(fbCur)">{{ fbCur.closed ? '重新開啟' : '結案' }}</button><button class="btn danger ghost sm" @click="feedbackDel(fbCur)">刪除</button></div>
+                <div class="fbx-thread">
+                  <div class="sx-msg u">{{ fbCur.body }}</div>
+                  <div v-for="(m, i) in fbCur.msgs" :key="i" class="sx-msg" :class="[m.who==='admin' ? 'a' : 'u', {stk: stickerKey(m.body)}]"><img v-if="stickerKey(m.body)" class="sx-stk" :src="'static/stickers/' + stickerKey(m.body) + '.png'" alt="貼圖"><template v-else>{{ m.body }}</template></div>
+                </div>
+                <div v-if="!fbCur.closed" class="fbx-reply"><textarea class="sx-ta" v-model="reply[fbCur.id]" maxlength="1000" placeholder="回覆他…（Ctrl+Enter 送出）" @keydown.ctrl.enter="sendReply(fbCur)"></textarea><emoji-picker @sticker="sendReply(fbCur, '[貼圖:' + $event + ']')"></emoji-picker>
+                  <button class="btn primary" :disabled="!(reply[fbCur.id]||'').trim()" @click="sendReply(fbCur)">送出回覆</button></div>
+                <small v-else class="muted">這則已結案，對方不能再回覆。</small>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <template v-if="admTab==='sponsors' && spList">
+          <h3 class="fb-h">贊助紀錄<small class="muted"> 已付款 {{ spList.paid_count }} 筆，共 NT$ {{ spList.paid_total }}</small></h3>
+          <p v-if="!spList.items.length" class="muted">還沒有贊助</p>
+          <div v-for="s in spList.items" :key="s.trade_no" class="fb-item" :class="{closed: s.status!=='paid'}">
+            <div class="fb-meta"><b>NT$ {{ s.amount }}</b><span class="tag" :class="{gold: s.status==='paid', red: s.status==='failed'}">{{ {paid:'已付款', pending:'未付款', failed:'失敗'}[s.status] || s.status }}</span>
+              <span>顯示為「{{ s.label }}」</span><span v-if="s.status==='paid'" class="tag" :class="{gold: s.public}">{{ s.public ? '已列入感謝名單' : '未列入感謝名單' }}</span><button v-if="s.status==='paid' && s.label && s.label!=='匿名'" class="btn sm" @click="sponsorPublic(s, !s.public)">{{ s.public ? '移出名單' : '列入感謝名單' }}</button><button v-if="s.status!=='paid'" class="btn danger ghost sm" @click="sponsorDelete(s)">刪除</button><span class="muted">{{ s.username }}・{{ s.guild_name }}・{{ (s.paid_at||s.created_at||'').slice(0,16).replace('T',' ') }}(UTC)</span></div>
+            <p v-if="s.message" class="fb-body">{{ s.message }}</p>
+          </div>
+        </template>
+      </template>
+    </div>
+  </div>
+
+  <!-- 單幫會登入 -->
+  <div v-else-if="auth.required && !auth.ok" class="login">
+    <site-foot></site-foot>
+    <form @submit.prevent="login">
+      <h1><span class="gname">塵煙似夢 - 逆水寒幫戰管理系統</span></h1>
+      <p class="muted">請輸入幫會共用密碼</p>
+      <input type="password" v-model="loginPw" placeholder="密碼" autofocus>
+      <button class="btn primary" type="submit">登入</button>
+      <p v-if="loginErr" class="err">{{ loginErr }}</p>
+    </form>
+  </div>
+
+  <template v-else>
+  <header class="top">
+    <h1><img class="hd-logo" src="static/logo.svg" alt=""><span v-if="guild" class="gname"><template v-for="(p, j) in nameParts(guild)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></span><small v-if="guild !== '塵煙似夢'">塵煙似夢</small></h1>
+    <nav>
+      <button v-for="t in visibleTabs" :key="t.id" :data-tour="'tab-' + t.id" :class="{on: tab===t.id || (tab==='locked' && lockedId===t.id), locked: t.locked}" @click="t.locked ? openLocked(t.id) : go(t.id)">
+        <svg v-if="t.locked" class="lock-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{{ t.name }}<small v-if="trialLeft(t.id)" class="trial-tag">試用剩 {{ trialLeft(t.id) }} 天</small>
+      </button>
+    </nav>
+    <span class="grow"></span>
+    <span class="hd-tools"><button v-if="!multi && auth.required" class="btn ghost sm" title="登出" @click="logout">登出</button><button class="btn ghost sm tour-help" title="操作導覽" @click="startTour(true)">? 導覽</button>
+    <button v-if="multi && !auth.demo" class="btn ghost sm mail-btn" :class="{'ann-pulse': auth.announce_unread}" title="公告更新" @click="openAnnounce"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/></svg><i v-if="auth.announce_unread" class="dot"></i></button>
+    <button v-if="multi && !auth.demo" class="btn ghost sm mail-btn" title="站內訊息" @click="openInbox"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><i v-if="auth.feedback_unread" class="dot"></i></button></span>
+    <div v-if="multi" class="who">
+      <span v-if="readOnly" class="tag">{{ auth.status==='suspended' ? '已停用・唯讀' : '這頁只能看' }}</span>
+      <button v-if="auth.pending_members" class="btn sm primary" @click="go('access')">{{ auth.pending_members }} 人待核准</button>
+      <button v-if="auth.superadmin" class="btn ghost sm" @click="loadAdmin">平台管理</button>
+      <button v-if="!auth.demo" class="btn ghost sm" @click="openSwitch">{{ auth.user && auth.user.name }}・切換</button>
+      <template v-if="auth.demo"><span class="tag gold" :title="'示範資料約 ' + demoLeft + ' 分鐘後清除；Discord 相關功能不開放'">訪客試用・剩 {{ demoLeft }} 分</span>
+        <button class="btn primary sm" @click="logout">用 Discord 登入</button></template>
+    </div>
+  </header>
+
+  <!-- 操作導覽 -->
+  <div v-if="tour.on" class="tour-mask" :class="{tap: tour.steps[tour.i].tap}" @click.stop="tourMaskClick">
+    <div v-if="tour.rect" class="tour-spot" :class="{tap: tour.steps[tour.i].tap}" :style="{top: tour.rect.top + 'px', left: tour.rect.left + 'px', width: tour.rect.width + 'px', height: tour.rect.height + 'px'}"></div>
+    <div v-else class="tour-dim"></div>
+    <div class="tour-card" :style="tour.pos" role="dialog" aria-live="polite" @click.stop>
+      <div class="tour-prog">{{ tour.i + 1 }} / {{ tour.steps.length }}</div>
+      <h4><template v-for="(p, j) in nameParts(tour.steps[tour.i].title)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></h4>
+      <p>{{ tour.steps[tour.i].text }}</p>
+      <div class="row">
+        <button class="btn ghost sm" @click="endTour">略過</button>
+        <span class="grow"></span>
+        <button v-if="tour.i > 0" class="btn sm" @click="tourStep(-1)">上一步</button>
+        <button class="btn primary sm" @click="tourStep(1)">{{ tour.i === tour.steps.length - 1 ? '完成' : '下一步' }}</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 直播舞台 -->
+  <div v-if="stage" class="stage" @click="stageNext" tabindex="0" ref="stage">
+    <div class="stage-bar" @mousedown.stop @mouseup.stop @click.stop>
+      <button @click="stageShuffle" :disabled="stage.spin">打亂名牌（S）</button>
+      <button @click="stage.sound = !stage.sound">音效：{{ stage.sound ? '開' : '關' }}(M)</button>
+      <button @click="closeStage">結束（Esc）</button>
+    </div>
+    <div class="stage-in">
+      <div class="stage-head">
+        <p class="stage-pool">{{ stage.pool.name }}<small>{{ stage.pool.prize }}・{{ stage.cands.length }} 人參加，抽 {{ stage.pool.winners.length }} 名</small></p>
+        <p class="stage-count">已抽 {{ stage.shown.length }} / {{ stage.pool.winners.length }}</p>
+      </div>
+      <div class="stage-main">
+        <svg class="starlines" aria-hidden="true">
+          <line v-for="(g, i) in trailSegs()" :key="i" :x1="g.x1" :y1="g.y1" :x2="g.x2" :y2="g.y2" :opacity="g.o" class="sl-trail"/>
+        </svg>
+        <transition-group name="flip" tag="div" class="wall" :style="{'--cols': stageCols(), '--rows': stageRows()}">
+          <div v-for="(c, i) in stageTiles()" :key="c.id" class="tile" :data-id="c.id"
+               :class="{lit: stage.lit === c.id, won: stage.won[c.id]}" :style="{'--cc': CLS[c.cls], '--len': tileLen(c.name), '--odd': Math.floor(i / stageCols()) % 2}">
+            <i></i><span>{{ c.name }}</span>
+          </div>
+        </transition-group>
+        <aside class="winbox" @mousedown.stop>
+          <h4>得獎名單</h4>
+          <ol>
+            <li v-for="w in stage.shown" :key="w.id" :class="{held: isHeld(stage.rec, stage.pool, w)}">
+              <span class="wn">{{ w.name }}</span>
+            </li>
+          </ol>
+          <p v-if="!stage.shown.length" class="muted">按空白鍵或點一下畫面，抽下一位</p>
+          <button v-if="stage.shown.length || stage.pi > 0" class="btn stage-copy" @click.stop="copyStage">{{ stage.copied ? '已複製 ✓' : '複製名單' }}</button>
+        </aside>
+        <div v-if="stage.pop" class="stage-pop"><small>恭喜</small>{{ stage.pop }}</div>
+        <div v-if="stage.done" class="stage-pop end">抽獎結束</div>
+      </div>
+      <p class="stage-hint">空白鍵（或點一下畫面）：抽下一位 ・ S：打亂名牌 ・ M：音效 ・ Esc：結束</p>
+    </div>
+  </div>
+
+  <div class="float-stack">
+  <div v-if="annCard && !annOpen" class="ann-card" role="status">
+    <div class="ann-card-h"><b>新公告</b><small v-if="annCard.more" class="muted">還有 {{ annCard.more }} 則未讀</small></div>
+    <div class="ann-card-t">{{ annCard.title }}</div>
+    <div class="ann-card-b"><button class="btn primary sm" @click="openAnnounce">查看</button><button class="btn ghost sm" @click="dismissAnnCard">知道了</button></div></div>
+  <div v-if="newVersion" class="update-note"><span>網站有新版本了。</span><button class="btn primary sm" @click="reloadNow">重新整理</button></div>
+  <div v-if="auth.ok && obNotes.length && !onb.show" class="bot-note ob-main-note">
+    <div class="ob-note-list"><div v-for="(n, i) in obNotes" :key="i" class="ob-note"><b><template v-for="(p, j) in nameParts(n.title)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></b><span><span v-for="(line, k) in n.text.split('\n')" :key="k" class="ob-line"><template v-for="(p, j) in nameParts(line)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template></span></span></div></div>
+    <button class="btn primary sm" @click="readObNotes()">知道了</button></div>
+  </div>
+  <div v-if="botNotice" class="bot-note"><span>幫會已開通！要用 Discord 同步請假與錄屏，請先把機器人加進你的伺服器，並讓機器人進得了請假頻道與錄屏頻道（私人頻道要到頻道權限把機器人加進去）。</span>
+    <a class="btn primary sm" :href="auth.bot_invite" target="_blank" rel="noopener noreferrer">邀請機器人</a>
+    <button class="btn ghost sm" @click="dismissBotNote">不再提醒</button></div>
+  <main :class="{ro: readOnly}">
+  <!-- ================= 排表板 ================= -->
+  <section v-if="tab==='board'" class="board-page">
+    <p v-if="auth.scopes && auth.scopes.length" class="pair-hint">你被限定只能管理：<b>{{ scopeText(auth.scopes) }}</b>。其他組別的場次與成員只能查看。</p>
+    <div class="bar">
+      <select v-model="curId" @change="loadEvent(curId)" class="ev-select">
+        <option v-if="!events.length" :value="null" disabled>還沒有場次</option>
+        <option v-for="e in events" :key="e.id" :value="e.id">
+          {{ evShort(e, true) }}
+        </option>
+      </select>
+      <div class="ev-actions">
+      <button class="btn" data-tour="new-event" @click="openNew"><i class="step-no">1</i>新增場次</button>
+      <button class="btn" data-tour="sync-leave" @click="openDiscord"><i class="step-no">2</i>同步請假 (DC)</button>
+      <template v-if="ev">
+        <button class="btn" title="改這場的名稱、日期、時間、打幾場" @click="openEvEdit">編輯場次</button>
+        <button v-if="gOn" class="btn" title="這場有哪些組別的人可以排" @click="openScope">範圍：{{ scopeText(ev.scope) || '全部' }}</button>
+        <button class="btn" @click="leaveModal=true">請假名單（{{ ev.leaves.length }}）</button>
+        <button class="btn" @click="openCopy">複製其他場次排表</button>
+        <button class="btn" title="把這場的隊伍、每格職業、技能和人員存成一套陣容，之後新增場次直接選" @click="openSaveTpl">存成陣容</button>
+        <button v-if="false" class="btn" title="依規則自動把空位補滿，先預覽再套用（月訂功能）" @click="hasFeature('auto') ? openAuto() : needPro('一鍵建議排表')">{{ hasFeature('auto') ? '' : '🔒 ' }}一鍵建議排表</button>
+        <button v-if="false && canBt()" class="btn" title="打這個對手前，看他們上次的陣容與我方吃虧的職業" @click="openScout">對手情報</button>
+        <button v-if="false" class="btn" :class="{warnbtn: checkCount && hasFeature('check')}" @click="hasFeature('check') ? openCheck() : needPro('排表檢查')">{{ hasFeature('check') ? '' : '🔒 ' }}排表檢查<template v-if="hasFeature('check')"><b v-if="checkCount" class="cnt">{{ checkCount }}</b><span v-else class="ok-mark">✓</span></template></button>
+        <button class="btn primary" @click="openShare('wide')"><i class="step-no">3</i>匯出排表圖</button>
+        <button class="btn danger ghost" @click="deleteEvent">刪除場次</button>
+        <span class="save-state">{{ saveState }}</span>
+      </template>
+      </div>
+    </div>
+
+    <div v-if="pairHint()" class="pair-hint">
+      <b>這天有兩場{{ ev.sub || ev.type }}，這是第二場。</b>排表要怎麼處理？
+      <button class="btn primary sm" @click="pairChoose('copy')">複製第一場的排表</button>
+      <button class="btn sm" @click="pairChoose('separate')">另外自己排</button>
+      <button v-if="!ev.two_rosters" class="btn sm" @click="pairChoose('single')">這天只用一場</button>
+    </div>
+
+    <div v-if="!ev" class="empty">
+      <p>還沒有場次。先新增一場約戰或幫戰，再開始排人。</p>
+      <button class="btn primary" @click="openNew">新增場次</button>
+    </div>
+
+    <div v-else class="board">
+      <aside class="pool" :class="{'filt-closed': !poolFilt}">
+        <div class="pool-head">
+          <input v-model="q" placeholder="搜尋名字">
+          <div class="chips">
+            <button v-for="c in classes" :key="c" class="chip" :class="{on: clsFilter===c}"
+                    :style="{'--c': CLS[c]}" @click="clsFilter = clsFilter===c ? '' : c">{{ c }}</button>
+          </div>
+          <div class="pool-title"><b>候補名單</b><small v-if="gOn && evScope.length" class="muted"> ({{ scopeText(ev.scope) }})</small><small class="muted">可補位 {{ benchCount }} 人</small><button v-if="canPoolPrefs" type="button" class="btn sm pool-set" title="設定每次打開排表時，下面這些勾選的預設值與要不要顯示" @click="openPoolPrefs">⚙ 設定</button></div>
+          <button type="button" class="btn sm pool-filt-btn" @click="togglePoolFilt()">{{ poolFilt ? '收起篩選與選項 ▴' : '篩選與選項 ▾' }}</button>
+          <div class="pool-filt">
+          <label v-if="!poolHide('onlyFree')" class="check"><input type="checkbox" v-model="onlyFree"> 只看可排的人</label>
+          <label v-if="!poolHide('lowFirst')" class="check"><input type="checkbox" v-model="lowFirst"> 這個月上場少的排前面</label>
+          <template v-if="gOn">
+            <select v-model="pgf" title="在這場的範圍內再縮小，只影響畫面"><option value="">全部組別</option><option v-for="x in [...groups.guilds, ...groups.clubs]" :key="x.id" :value="x.id">{{ x.name }}</option></select>
+            <label v-if="evScope.length && !poolHide('showOffScope')" class="check" title="這場範圍沒包含的幫或俱樂部，要借人補位時勾選"><input type="checkbox" v-model="showOffScope"> 含其他幫/俱樂部的人</label>
+          </template>
+          <label v-else-if="!poolHide('showClub')" class="check"><input type="checkbox" v-model="showClub"> 含俱樂部</label>
+          <label v-if="!poolHide('showExternal')" class="check"><input type="checkbox" v-model="showExternal"> 含外援</label>
+          <button class="btn sm" @click="openAddMember(true)">新增成員/俱樂部/外援/試訓</button>
+          </div>
+        </div>
+        <p v-if="canBt()" class="muted small bt-typebar"><label class="check"><input type="checkbox" v-model="btWarnOff" @change="setBtWarnOff"> 不顯示戰報警示（重傷高、表現低、沒上戰報等）</label></p>
+        <p v-if="canBt()" class="muted small bt-typebar"><label>戰報近況參考：<select v-model="btKind" @change="setBtKind" title="排表上的近況警示與分數，要拿哪種局的戰報來比"><option value="same">依場次類型（{{ ev ? ev.type : '約戰／幫戰' }}；沒標類型也算）</option><option value="normal">一般局（不含高壓局）</option><option value="pressure">高壓局（只看標了高壓局的）</option><option value="all">全部戰報</option></select></label></p>
+        <p v-if="focusTask()" class="muted small pool-focus">已選「{{ teamLabel(+focusSlot.split('-')[0]) }}」的空位（{{ focusTask() }}）：候補依這個位置的近期表現排序，數字旁是同職業近 3 場。<a href="#" @click.prevent="focusSlot=null">取消</a></p>
+        <div class="pool-list" @dragover.prevent @drop="dropPool">
+          <div v-for="m in poolList" :key="m.id" class="pm"
+               :class="{leave: leaveSet.has(m.id), placed: placedMap[m.id] !== undefined, sel: selected===m.id}"
+               draggable="true" @dragstart="dragFromPool($event, m)" @dragend="dragEnd" @click="pickPool(m)">
+            <i class="bar-c" :style="{background: CLS[effCls(m)]}"></i>
+            <span class="nm">{{ m.name }}</span>
+            <span v-if="m.cls2" class="cl2" title="點職業名稱，選這場要用哪一個">
+              <b :class="{on: !isAlt(m)}" @click.stop="setAlt(m, false)">{{ m.cls }}</b><b :class="{on: isAlt(m)}" @click.stop="setAlt(m, true)">副．{{ m.cls2 }}</b>
+            </span>
+            <span v-else class="cl">{{ clsText(m.cls) }}</span>
+            <span v-if="m.external" class="tag" :class="kindTag(m)">{{ kindOf(m) }}</span>
+            <span v-if="btRecentTag(m)" class="pm-bt" :class="btRecentTag(m).c" :title="btRecentTag(m).tip">{{ btRecentTag(m).t }}</span>
+            <span v-if="lowFirst && poolInfo.sessions" class="pm-n" :title="`這個月已結算 ${poolInfo.sessions} 場，上了 ${poolInfo.played[m.id] || 0} 場`">{{ poolInfo.played[m.id] || 0 }}/{{ poolInfo.sessions }}</span>
+            <span v-if="leaveSet.has(m.id)" class="tag red">請假</span>
+            <span v-else-if="placedMap[m.id] !== undefined" class="tag">{{ teamLabel(placedMap[m.id]) }}</span>
+          </div>
+          <p v-if="!poolList.length" class="muted pad">沒有符合的人</p>
+        </div>
+      </aside>
+
+      <div class="teams">
+        <div class="stat">
+          <b>{{ placedCount }}</b> / {{ totalSlots }} 已排
+          <span v-if="emptyCount" class="muted">，空位 {{ emptyCount }}</span>
+          <span v-if="warnLeave.length" class="warn">請假的人被排進去：{{ warnLeave.join('、') }}</span>
+          <span v-if="pairIgnoredCount()" class="muted">已忽略 {{ pairIgnoredCount() }} 則配對提醒 <button type="button" class="pair-ign" @click="pairRestore">恢復提醒</button></span>
+          <span class="hint muted">拖曳或點選：先點人，再點空位；點已排的人可填技能/絕技</span>
+        </div>
+
+        <div v-for="g in teamGroups" :key="g.name" class="group">
+          <div class="group-head">
+            <h3>{{ g.name }}</h3>
+            <label class="cmd">指揮 <input :value="(ev.group_notes||{})[g.name]||''" @change="setGroupNote(g.name, $event.target.value)" placeholder="未指定"></label>
+            <label class="cmd">指揮2 <input :value="(ev.group_notes||{})[g.name + '#2']||''" @change="setGroupNote(g.name + '#2', $event.target.value)" placeholder="（選填）"></label>
+          </div>
+          <div class="team-row">
+            <div v-for="t in g.teams" :key="t.idx" class="team">
+              <div class="team-head">
+                <input class="tname" :value="t.team.name" @change="setTeam(t.idx, 'name', $event.target.value)">
+                <span v-for="(h, i) in teamPairHint(t.idx)" :key="i" class="pair-hint" :class="h.kind">{{ h.text }}</span>
+                <input class="tnote" :value="t.team.note" @change="setTeam(t.idx, 'note', $event.target.value)" placeholder="戰術備註（如：對線、合團）">
+              </div>
+              <div v-for="s in slotsPer" :key="s" class="slot"
+                   :class="{empty: !slotMember(t.idx, s-1), onleave: slotMember(t.idx, s-1) && leaveSet.has(slotMember(t.idx, s-1).id), sel: selKey===t.idx+'-'+(s-1) || focusSlot===t.idx+'-'+(s-1), hint: slotHint(t.idx, s-1), flash: flashKeys.includes(t.idx+'-'+(s-1))}" :data-slot="t.idx+'-'+(s-1)"
+                   @dragover.prevent @drop="dropSlot($event, t.idx, s-1)" @click="clickSlot(t.idx, s-1)">
+                <template v-if="slotMember(t.idx, s-1)">
+                  <i class="bar-c" :style="{background: CLS[slotMember(t.idx, s-1).cls]}"></i>
+                  <div class="sbody">
+                    <div class="srow">
+                      <span class="nm" draggable="true" @dragstart="dragFromSlot($event, t.idx, s-1)" @dragend="dragEnd">{{ slotMember(t.idx, s-1).name }}</span>
+                      <span v-for="f in slotFlags(t.idx, s-1)" :key="f.t" class="bt-ico" :title="f.t + '：' + f.tip + '（點一下可以忽略）'" @click.stop="btIgnore(t.idx, s-1, f)">{{ flagShort(f.t) }}</span>
+                      <span class="cl">{{ slotMember(t.idx, s-1).alt ? '副．' : '' }}{{ clsText(slotMember(t.idx, s-1).cls) }}</span>
+                      <span v-if="slotMember(t.idx, s-1).external" class="tag" :class="kindTag(slotMember(t.idx, s-1))">{{ kindOf(slotMember(t.idx, s-1)) }}</span>
+                      <span v-if="planNote(t.idx, s-1)" class="tag">{{ planNote(t.idx, s-1) }}</span>
+                      <button v-if="clsMismatch(t.idx, s-1)" type="button" class="tag warn cls-ok" :title="'這格預設 ' + planText(t.idx, s-1) + '，排的是 ' + slotMember(t.idx, s-1).cls + '。點一下可以把這場這一格改成 ' + slotMember(t.idx, s-1).cls" @click.stop="acceptCls(t.idx, s-1)">預設{{ planText(t.idx, s-1) }}</button>
+                      <span v-if="leaveSet.has(slotMember(t.idx, s-1).id)" class="tag red">請假</span>
+                      <button class="x" title="移出" @click.stop="removeSlot(t.idx, s-1)">×</button>
+                    </div>
+                    <div v-if="pairOf(t.idx, s-1).length" class="pair-note"><span v-for="(n, i) in pairOf(t.idx, s-1)" :key="i" :class="n.kind">{{ n.kind === 'bad' ? '⚠ ' : '♡ ' }}{{ n.text }}<button type="button" class="pair-ign" title="這場沒辦法，只能這樣，不再提醒這一則" @click.stop="pairIgnore(n.key)">忽略</button></span></div>
+                    <div v-if="selKey===t.idx+'-'+(s-1)" class="sinfo" @click.stop>
+                      <button type="button" class="btn sm pair-btn" @click="openPair(slotMember(t.idx, s-1))">配對規則（不要同隊／想同隊）</button>
+                      <input :value="slotInfo(t.idx, s-1).skill" placeholder="技能" maxlength="80" @input="setInfo(t.idx, s-1, 'skill', $event.target.value)" @change="persist()">
+                      <input :value="slotInfo(t.idx, s-1).ult" placeholder="絕技" maxlength="40" @input="setInfo(t.idx, s-1, 'ult', $event.target.value)" @change="persist()">
+                    </div>
+                    <div v-else-if="slotInfo(t.idx, s-1).skill || slotInfo(t.idx, s-1).ult" class="sinfo-txt">{{ [slotInfo(t.idx, s-1).skill, slotInfo(t.idx, s-1).ult].filter(Boolean).join(' / ') }}</div>
+                  </div>
+                </template>
+                <template v-else><i v-if="planCls(t.idx, s-1)" class="bar-c" :style="{background: CLS[planCls(t.idx, s-1)]}"></i></template>
+                <span v-if="!slotMember(t.idx, s-1)" class="ph">空位<template v-if="planCls(t.idx, s-1)"> · 預設 {{ planText(t.idx, s-1) }}</template><template v-if="planNote(t.idx, s-1)"> · {{ planNote(t.idx, s-1) }}</template></span>
+              </div>
+              <div class="mix">
+                <i v-for="(n, c) in teamMix(t.idx)" :key="c" :style="{'--c': CLS[c]}" :title="c">{{ c }}{{ n }}</i>
+              </div>
+              <div v-if="teamRisk(t.idx)" class="bt-risk-row"><span class="pair-hint bt-risk" title="同一隊重傷偏高的人太多（依同職業近 3 場），可以考慮換人或加保鑣">⚠ {{ teamRisk(t.idx) }}</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 匯出用排表圖(畫面外) -->
+    <div v-if="exporting && ev" id="poster" class="poster" :class="[exportMode, {'has-info': posterHasInfo, compact: !posterHasInfo, light: shareOpts.light, dk: !shareOpts.light, nb: !shareOpts.bold}]">
+      <img v-for="(top, i) in (exportMode === 'tall' ? [27, 73] : [50])" :key="'wm' + i" class="p-wm" :src="logoPng" alt="" :style="{top: top + '%'}">
+      <div class="p-corner"><img :src="logoPng" alt=""><b>塵煙似夢</b></div>
+      <h2>{{ posterDate(ev.date) }}{{ ev.time ? ' ' + ev.time : '' }} <template v-for="(p, j) in nameParts(guild)" :key="j"><span v-if="p.odd" class="sx-odd">{{ p.t }}</span><template v-else>{{ p.t }}</template></template> {{ posterMatch(ev) }}</h2>
+      <div v-for="g in teamGroups" :key="g.name" class="p-group" :class="{def: g.teams[0] && g.teams[0].team.kind === 'defense'}">
+        <h3>{{ g.name }}<small v-if="cmdText(g.name)">指揮：{{ cmdText(g.name) }}</small></h3>
+        <div class="p-teams" :style="{'--cols': posterColsAll()}">
+          <div v-for="t in g.teams" :key="t.idx" class="p-team">
+            <div class="p-title">{{ t.team.name }}<small v-if="t.team.note">{{ t.team.note }}</small></div>
+            <div v-for="s in posterOrder(t.idx)" :key="s" class="p-slot">
+              <i :style="{background: posterCls(t.idx, s-1) ? CLS[posterCls(t.idx, s-1)] : (shareOpts.light ? '#cfd5df' : '#2b3649')}"></i>
+              <span :class="{'p-vacant': !slotMember(t.idx, s-1)}">{{ slotMember(t.idx, s-1) ? slotMember(t.idx, s-1).name : '從缺' }}<b v-if="slotMember(t.idx, s-1) && slotMember(t.idx, s-1).external" class="p-ext">{{ {'俱樂部': '俱', '試訓': '試'}[kindOf(slotMember(t.idx, s-1))] || '外' }}</b><small v-if="planNote(t.idx, s-1)" class="p-note">{{ planNote(t.idx, s-1) }}</small></span>
+              <em :class="{'p-pill': shareOpts.light && posterCls(t.idx, s-1)}" :style="pClsStyle({cls: posterCls(t.idx, s-1)})">{{ posterCls(t.idx, s-1) }}</em>
+              <div v-if="posterHasInfo && (slotInfo(t.idx, s-1).skill || slotInfo(t.idx, s-1).ult)" class="p-info">
+                <span>{{ slotInfo(t.idx, s-1).skill || ' ' }}</span><b>{{ slotInfo(t.idx, s-1).ult || ' ' }}</b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-if="shareOpts.leave || shareOpts.bench" class="p-lists">
+        <div v-if="shareOpts.bench" class="p-list"><b>候補（{{ posterBench.length }}）</b>
+          <div class="p-names"><span v-for="m in posterBench" :key="m.id" class="p-chip"><i :style="{background: CLS[m.cls]}"></i><b v-if="isClubMember(m)" class="p-club">俱</b>{{ m.name }}<small>{{ m.cls }}</small></span><em v-if="!posterBench.length">無</em></div></div>
+        <div v-if="shareOpts.leave" class="p-list"><b>請假（{{ posterLeave.length }}）</b>
+          <div class="p-names"><span v-for="m in posterLeave" :key="m.id" class="p-chip"><i :style="{background: CLS[m.cls]}"></i>{{ m.name }}</span><em v-if="!posterLeave.length">無</em></div></div>
+      </div>
+      <div class="p-foot">
+        <img class="p-logo" :src="logoPng" alt="">
+        <div class="p-brand"><b>塵煙似夢</b><span>逆水寒幫戰管理系統</span></div>
+        <span class="grow"></span>
+        <span class="p-url">rostar.goodapp.app</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 場次結算 ================= -->
+  <section v-if="tab==='settle'" class="page">
+    <div class="bar">
+      <select v-model="settleId" @change="loadSettle" class="ev-select">
+        <option v-for="e in events" :key="e.id" :value="e.id">{{ evShort(e) }}{{ e.settled ? '（已結算）' : '' }}</option>
+      </select>
+      <template v-if="settleEv">
+        <label class="check"><input type="checkbox" v-model="onlyNoVideo"> 只看還沒交錄屏的（{{ settleNoVideoCount }} 人）</label>
+        <button class="btn" @click="allPlayed">全部設為準時上場</button>
+        <button class="btn" @click="allUploaded">全部設為已上傳錄屏</button>
+        <button class="btn" :disabled="!settleNoVideoCount" @click="copyVideoReminder" title="複製還沒交錄屏的名單（只列名字，不 @），貼到 Discord 提醒大家">複製未交錄屏名單</button>
+        <button class="btn primary" @click="openVidScan">自動掃描錄屏討論串</button>
+        <button class="btn" @click="openVideos('bot')">從討論串同步錄屏</button>
+        <button class="btn" @click="openVideos('paste')">貼上討論串內容</button>
+        <button class="btn primary" @click="saveSettle">儲存並標記已結算</button>
+      </template>
+    </div>
+    <p v-if="!events.length" class="empty">還沒有場次可結算。</p>
+    <div v-if="settleEv" class="tbl-wrap">
+      <p class="muted pad">預設所有被排進去的人是「準時上場」，請假名單帶入「請假」。只需要改例外。錄屏截止：{{ settleEv.video_deadline.replace('T', ' ') }}（當週週日 24:00）。</p>
+      <div class="add-sub"><button class="btn" @click="subOpen=true; subQ=''; subSel=[]">＋ 新增替補上場的人員</button><button v-if="settleBt.length" class="btn primary" @click="openRecon">用戰報對帳（{{ settleBt.length }} 份）</button></div>
+      <div v-if="recon" class="modal" @click.self="recon=null"><div class="dlg wide">
+        <h3>用戰報對帳</h3>
+        <p class="muted">依連到這場的戰報：<span v-for="b in settleBt" :key="b.id">{{ btTime(b.time) }}{{ b.opponent ? ' 對 ' + b.opponent : '' }}　</span></p>
+        <label v-if="settleEv.games===2 && settleBt.length===1" class="sub-game">這份戰報是哪一場<select v-model.number="recon.second" @change="reconBuild"><option :value="1">第一場</option><option :value="2">第二場</option></select></label>
+        <p v-if="recon.unknown.length" class="warn">戰報裡有 {{ recon.unknown.length }} 個名字沒對到名冊：{{ recon.unknown.join('、') }}。下面「戰報沒有」的人可能就在其中（改名、小號），可以先到戰報頁指定。</p>
+        <p v-if="!recon.rows.length">✓ 結算頁和戰報一致。</p>
+        <div v-else class="recon-list">
+          <template v-for="found in [true, false]" :key="found">
+            <h4 v-if="recon.rows.some(r => r.found === found)">{{ found ? '戰報裡有，但沒標上場' : '標了上場，但戰報裡沒有（會扣分，確認過再勾）' }}</h4>
+            <div v-for="r in recon.rows.filter(x => x.found === found)" :key="r.k" class="recon-row">
+              <label class="check"><input type="checkbox" v-model="r.on"><i class="dot" :style="{background: CLS[r.cls]}"></i>{{ r.name }}</label>
+              <small class="muted">{{ r.tag }} 目前：{{ r.now }}</small>
+              <span>改成 <select v-model="r.to" @change="r.on = true"><option v-for="s in statuses" :key="s">{{ s }}</option></select></span>
+            </div>
+          </template>
+        </div>
+        <div class="row end"><button class="btn" @click="recon=null">取消</button><button class="btn primary" :disabled="!recon.rows.some(r => r.on)" @click="applyRecon">套用勾選的</button></div>
+      </div></div>
+      <div v-if="subOpen" class="modal" @click.self="subOpen=false"><div class="dlg">
+        <h3>選擇替補上場的人員</h3>
+        <label class="sub-game">身分<select v-model="subKind"><option value="替補上場">替補上場（有位置上場）</option><option value="替補待命">替補待命（沒位置，另計待命分）</option></select></label>
+        <label v-if="settleEv && settleEv.games===2" class="sub-game">替補哪一場<select v-model="subGame"><option value="both">兩場都補</option><option value="1">只有第一場</option><option value="2">只有第二場</option></select></label>
+        <input v-model="subQ" placeholder="搜尋名字" maxlength="20" autofocus>
+        <div class="sub-list">
+          <label v-for="m in subCandidates" :key="m.id" class="sub-item"><input type="checkbox" :value="m.id" v-model="subSel"><i class="dot" :style="{background: CLS[m.cls]}"></i>{{ m.name }}<small class="muted">{{ m.cls }}</small></label>
+          <p v-if="!subCandidates.length" class="muted">沒有符合的人</p>
+        </div>
+        <div class="row"><button type="button" class="btn" @click="subOpen=false">取消</button><button type="button" class="btn primary" :disabled="!subSel.length" @click="addExtras">確定加入{{ subSel.length ? '（' + subSel.length + ' 人）' : '' }}</button></div>
+      </div></div>
+      <table class="tbl">
+        <thead><tr><th>隊伍</th><th>名字</th><th>職業</th><th v-if="settleEv.games!==2">狀態</th><th v-else>第一場</th><th v-if="settleEv.games===2">第二場</th><th>已交錄屏</th><th>準時交</th><th v-if="showVideoLinks">影片網址</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="r in settleRows" :key="r.id" :class="{leave: r.status==='請假'}">
+            <td>{{ r.team }}</td>
+            <td><i class="dot" :style="{background: CLS[r.cls]}"></i>{{ r.name }}</td>
+            <td>{{ r.cls }}</td>
+            <td><select v-model="settleAtt[r.id]"><option v-for="s in statuses" :key="s">{{ s }}</option></select></td>
+            <td v-if="settleEv.games===2"><select v-model="settleAtt2[r.id]"><option v-for="s in statuses" :key="s">{{ s }}</option></select></td>
+            <td><input type="checkbox" v-model="settleUp[r.id].done"></td>
+            <td><input type="checkbox" v-model="settleUp[r.id].on_time" :disabled="!settleUp[r.id].done"></td>
+            <td v-if="showVideoLinks" class="vids"><a v-for="(u, i) in (settleUp[r.id].urls || [])" :key="i" :href="safeUrl(u)" target="_blank" rel="noopener" :title="u">影片{{ i + 1 }}</a><small v-if="settleUp[r.id].at" class="muted">{{ settleUp[r.id].at.slice(5, 16).replace('T', ' ') }}</small></td>
+            <td><button v-if="r.extra" class="x" @click="removeExtra(r.id)">×</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= 錄屏總覽 ================= -->
+  <section v-if="tab==='videos'" class="page">
+    <div class="bar">
+      <input type="month" v-model="vym" @change="loadVids">
+      <button class="btn" v-if="vym" @click="vym=''; loadVids()">看全部月份</button>
+      <input v-model="vq" placeholder="搜尋名字">
+    </div>
+    <p v-if="!vids.length" class="empty">這個範圍還沒有錄屏紀錄。到「場次結算」按「從討論串同步錄屏」或貼上串內容。</p>
+    <div v-for="e in vids" :key="e.id" class="tbl-wrap vid-ev">
+      <p class="vid-head"><b>{{ fmtDate(e.date) }} {{ evName(e) }}{{ e.label ? ' ' + e.label : '' }}</b>
+        <small class="muted">已交 {{ e.rows.length }} 人・{{ vidCount(e) }} 支影片・截止 {{ e.deadline.replace('T', ' ') }}{{ e.settled ? '' : '・尚未結算' }}</small>
+        <a v-if="e.thread_link" :href="safeUrl(e.thread_link)" target="_blank" rel="noopener">開啟討論串</a></p>
+      <table class="tbl" v-if="vidRows(e).length">
+        <thead><tr><th>名字</th><th>職業</th><th>影片網址</th><th>送出時間</th><th>準時</th></tr></thead>
+        <tbody>
+          <tr v-for="r in vidRows(e)" :key="r.member_id">
+            <td>{{ r.name }}</td><td>{{ r.cls }}</td>
+            <td class="vids"><a v-for="(u, i) in r.urls" :key="i" :href="safeUrl(u)" target="_blank" rel="noopener" :title="u">影片{{ i + 1 }}</a><small v-if="!r.urls.length" class="muted">未留網址</small></td>
+            <td>{{ r.at ? r.at.slice(5, 16).replace('T', ' ') : '' }}</td>
+            <td :class="{warn: !r.on_time}">{{ r.on_time ? '準時' : '逾期' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="e.missing.length" class="muted pad">上場但還沒交：{{ e.missing.map(m => m.name).join('、') }}</p>
+    </div>
+  </section>
+
+  <!-- ================= 月結算 ================= -->
+
+  <!-- ================= 抽獎 ================= -->
+
+  <!-- ================= 快速抽獎(貼名單直接抽) ================= -->
+
+  <!-- ================= 陣容(位置預設) ================= -->
+  <section v-if="tab==='lineup' && T" class="page">
+    <div class="bar">
+      <select v-model.number="tpIdx"><option v-for="(t, i) in TL.templates" :key="t.id" :value="i">{{ t.name }}</option></select>
+      <input v-model="T.name" class="inl" placeholder="陣容名稱" maxlength="20">
+      <button class="btn sm" @click="tplAdd(true)">複製這套</button>
+      <button class="btn sm" @click="tplAdd(false)">新增空白</button>
+      <button class="btn sm" @click="loadPreset" title="兩頁 × 5 隊：進攻一團 3、進攻二團 3、防守一團 2、防守二團 2，已帶入每個位置的預設職業與前砲/後砲/輔潮">載入新版預設</button>
+      <button class="btn sm danger ghost" @click="tplDel">刪除</button>
+      <span class="grow"></span>
+      <label>約戰預設<select v-model="TL.template_defaults['約戰']"><option v-for="t in TL.templates" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
+      <label>幫戰預設<select v-model="TL.template_defaults['幫戰']"><option v-for="t in TL.templates" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
+      <button class="btn primary" @click="saveTemplate">儲存陣容</button>
+    </div>
+    <details class="lu-groups">
+      <summary class="lu-gtitle">團設定<small class="muted">{{ lineupRows.length }} 團、共 {{ T.teams.length }} / {{ MAX_TEAMS }} 隊（進攻 {{ tplCount('attack') }}、防守 {{ tplCount('defense') }}），點開調整</small></summary>
+      <div v-for="(row, ri) in lineupRows" :key="'g' + ri" class="lu-grow">
+        <input :value="row.group" maxlength="20" placeholder="團名" @change="tplRenameGroup(ri, $event)">
+        <select :value="row.items[0].t.kind" @change="tplSetKind(ri, $event.target.value)"><option value="attack">進攻</option><option value="defense">防守</option></select>
+        <div class="lu-count">
+          <button class="btn sm" :disabled="row.items.length <= 1" @click="tplSetCount(ri, row.items.length - 1)">−</button>
+          <input type="number" min="1" :max="MAX_TEAMS" :value="row.items.length" @change="tplSetCount(ri, $event.target.value)">
+          <button class="btn sm" :disabled="T.teams.length >= MAX_TEAMS" @click="tplSetCount(ri, row.items.length + 1)">＋</button>
+          <span class="muted">隊</span>
+        </div>
+        <button class="btn sm danger ghost" @click="tplDelGroup(ri)">刪除此團</button>
+      </div>
+      <div class="lu-gadd">
+        <button class="btn sm" :disabled="T.teams.length >= MAX_TEAMS" @click="tplAddGroup">＋ 新增一團</button>
+        <span class="muted">要 3-3-4、6-4 這類配比，直接改每團的隊數就好；全部最多 {{ MAX_TEAMS }} 隊。</span>
+      </div>
+    </details>
+    <div class="row start lu-memb">
+      <button class="btn sm" :disabled="!ev" :title="ev ? '把排表頁目前這場的人放進這套陣容' : '先到排表頁選一個場次'" @click="tplFromEvent">用目前排表的人員<template v-if="ev">({{ fmtDate(ev.date) }} {{ evName(ev) }})</template></button>
+      <button class="btn sm ghost" :disabled="!tplMemCount" @click="tplClearMem">清空人員</button>
+      <label class="check small"><input type="checkbox" :checked="luShowDetail()" @change="luDetail = $event.target.checked"> 顯示技能/絕技</label>
+      <span class="muted small">已放 {{ tplMemCount }} 人。職業旁的「＋」可以再加其他也可以的職業（最多 3 個）。</span>
+      <span v-if="tplMemDup.length" class="warn small">重複：{{ tplMemDup.join('、') }}（新增場次時只排第一個位置）</span>
+    </div>
+    <div class="lineup">
+      <div v-for="(row, ri) in lineupRows" :key="ri" class="lu-line">
+        <div class="lu-gname" :class="{def: row.items[0].t.kind === 'defense'}">{{ row.group || '未分群' }}<small class="muted">{{ row.items[0].t.kind === 'defense' ? '防守' : '進攻' }}・{{ row.items.length }} 隊</small><label class="lu-cmd">指揮 <input v-model="row.items[0].t.cmd" maxlength="40" placeholder="未指定（新增場次時帶入）"></label></div>
+        <div class="lu-cols" :style="{gridTemplateColumns: 'repeat(' + row.items.length + ', minmax(0, 1fr))'}">
+          <div v-for="it in row.items" :key="it.ti" class="lu-team">
+            <div class="lu-head">
+              <input v-model="it.t.name" class="lu-tname" placeholder="隊名" maxlength="20">
+            </div>
+            <div v-for="si in T.slots_per_team" :key="si" class="lu-slot" :style="{borderLeftColor: CLS[pos(it.ti, si-1).cls] || '#2b3649'}">
+              <div class="lu-l1">
+                <select v-model="pos(it.ti, si-1).cls" class="lu-cls" :style="{color: CLS[pos(it.ti, si-1).cls] || ''}"><option value="">職業</option><option v-for="c in classes" :key="c">{{ c }}</option></select>
+                <div class="lu-alts">
+                  <button type="button" class="lu-altbtn" :class="{set: altsOf(it.ti, si-1).length}" :disabled="!pos(it.ti, si-1).cls" title="其他也可以的職業（最多 3 個）" @click="altPick = altPick === it.ti + '-' + (si-1) ? null : it.ti + '-' + (si-1)">
+                    <template v-if="altsOf(it.ti, si-1).length"><span v-for="c in altsOf(it.ti, si-1)" :key="c" :style="{color: CLS[c]}">/{{ c }}</span></template><template v-else>＋</template>
+                  </button>
+                  <div v-if="altPick === it.ti + '-' + (si-1)" class="lu-altpop" @click.stop>
+                    <small class="muted">這格也可以（最多 3 個）</small>
+                    <div class="lu-altchips">
+                      <button v-for="c in classes.filter(x => x !== pos(it.ti, si-1).cls)" :key="c" type="button" class="chip" :class="{on: altsOf(it.ti, si-1).includes(c)}" @click="altToggle(it.ti, si-1, c)"><i class="dot" :style="{background: CLS[c]}"></i>{{ c }}</button>
+                    </div>
+                    <button type="button" class="btn sm" @click="altPick = null">完成</button>
+                  </div>
+                </div>
+                <select v-model="pos(it.ti, si-1).member" class="lu-mem" :class="{set: pos(it.ti, si-1).member}" title="這個位置預設的人：新增場次時直接排上去，排表上可以再換">
+                  <option :value="undefined">（不預設人）</option>
+                  <option v-if="pos(it.ti, si-1).member && !memberMap[pos(it.ti, si-1).member]" :value="pos(it.ti, si-1).member">（已不在名冊）</option>
+                  <optgroup v-if="pos(it.ti, si-1).cls" :label="pos(it.ti, si-1).cls">
+                    <option v-for="m in tplMemOpts(pos(it.ti, si-1).cls, true)" :key="m.id" :value="m.id">{{ m.name }}{{ m.cls2 === pos(it.ti, si-1).cls ? '（副職）' : '' }}</option>
+                  </optgroup>
+                  <optgroup :label="pos(it.ti, si-1).cls ? '其他職業' : '全部成員'">
+                    <option v-for="m in tplMemOpts(pos(it.ti, si-1).cls, false)" :key="m.id" :value="m.id">{{ m.name }}({{ m.cls }})</option>
+                  </optgroup>
+                </select>
+                <input v-model="pos(it.ti, si-1).note" class="lu-note" placeholder="備註" maxlength="20">
+              </div>
+              <div v-if="luShowDetail()" class="lu-l2">
+                <input v-model="pos(it.ti, si-1).skill" placeholder="技能" maxlength="80">
+                <input v-model="pos(it.ti, si-1).ult" placeholder="絕技" maxlength="40">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div v-if="altPick" class="lu-altmask" @click="altPick = null"></div>
+  </section>
+
+  <!-- ================= 戰報 ================= -->
+  <section v-if="tab==='battle'" class="page">
+    <div class="bar">
+      <button class="btn primary" :disabled="readOnly" @click="btOpenUpload">上傳戰後數據</button>
+      <button class="btn" title="不同職業、不同位置（進攻、防守、保鑣），綜合表現要看哪幾項數字" @click="btOpenFocus">評分重點</button>
+      <span class="muted">把遊戲匯出的戰後 CSV 存起來（可一次多個）。細節資料保留 3 個月，只有幹部看得到，對手名單也一樣。</span>
+    </div>
+    <div class="bt-views"><button class="btn" :class="{primary: bt.view==='list'}" @click="btSetView('list')">場次</button><button class="btn" :class="{primary: bt.view==='opp'}" @click="btSetView('opp')">對手分析</button><button class="btn" :class="{primary: bt.view==='rank'}" @click="btSetView('rank')">職業排行榜</button></div>
+    <div v-if="bt.view==='rank'" class="bt-rank">
+      <div class="bt-rank-ctl">
+        <span class="muted">職業</span><button v-for="(col, c) in CLS" :key="c" class="chip" :style="{'--c': col}" :class="{on: bt.rank.cls===c}" @click="btRankSet('cls', c)">{{ c }}</button>
+        <span class="muted gap">位置</span><button v-for="t in [['', '全部'], ['進攻', '進攻'], ['防守', '防守'], ['保鑣', '保鑣']]" :key="t[0]" class="chip" :style="{'--c': 'var(--gold)'}" :class="{on: bt.rank.task===t[0]}" @click="btRankSet('task', t[0])">{{ t[1] }}</button>
+        <span class="muted gap">範圍</span><button v-for="n in [5, 10]" :key="n" class="chip" :style="{'--c': 'var(--gold)'}" :class="{on: bt.rank.n===n}" @click="btRankSet('n', n)">近 {{ n }} 場</button>
+      </div>
+      <p class="muted small">同一場裡跟同職業的人比，倍數 = 自己 ÷ 同職業中位數（1× 剛好中間）；綜合表現依「評分重點」計算。只算這個職業、這種位置的場次，每人最近 {{ bt.rank.n }} 場平均。</p>
+      <table class="tbl" v-if="bt.rank.list && bt.rank.list.length"><thead><tr><th>#</th><th>名字</th><th>場數</th><th>平均綜合表現</th><th>每場（新→舊）</th><th>看什麼</th></tr></thead>
+        <tbody><tr v-for="(p, i) in bt.rank.list" :key="p.mid"><td>{{ i + 1 }}</td><td><b>{{ p.name }}</b><span v-if="p.small" class="tag small-tag"> 樣本少</span></td><td>{{ p.games }}</td>
+          <td :class="btRatioCls(p.avg)"><b>{{ btRatioText(p.avg) }}</b></td><td class="muted">{{ p.scores.map(btRatioText).join('　') }}</td><td class="muted small">{{ p.focus.map(k => bt.rank.labels[k] || k).join('、') }}</td></tr></tbody></table>
+      <p v-else class="muted">這個條件下還沒有戰報資料（戰報要先指定我方、名字對到名冊才會算）。</p>
+    </div>
+    <template v-if="bt.view==='list'">
+    <p v-if="!bt.list.length" class="muted">還沒有戰報。按「上傳戰後數據」，選遊戲匯出的 CSV（通常在「逆水寒」的 LocalLow 資料夾裡）。</p>
+    <div v-if="bt.watch.length" class="bt-watch"><b>關注名單</b><small class="muted">（依近幾場同職業倍數自動標出，點名字看個人頁）</small>
+      <div class="bt-watch-list"><a v-for="w in bt.watch" :key="w.mid" href="#" class="bt-chip" @click.prevent="btOpenPlayer(w.mid, w.name)">{{ w.name }}<small v-for="f in w.flags" :key="f" :class="'f-' + f"> {{ btFlagText(f) }}</small></a></div></div>
+    <datalist id="bt-tags"><option value="正常局"></option><option value="高壓局"></option></datalist>
+    <details v-if="bt.list.length" class="bt-tag-help muted small"><summary>局類型是什麼？標「高壓局」會怎樣？</summary>
+      <p>每場戰報可以手動標一個局類型，沒標就依連結的排表場次（約戰／幫戰）。「高壓局」＝對上很強、或實力相當的對手，打得比較吃力，大家的重傷、承傷通常比平常高，輸出和治療比平常低。</p>
+      <p><b>標了會影響：</b>排表上人名旁的近況警示（重傷高、表現低、化羽低等）和候補名單上的近況分數。排表頁的「戰報近況參考」可以選要看哪種局：依場次類型（預設，高壓局不算）、一般局、高壓局（只看標了高壓局的）、全部。排對強隊的高壓局就選「高壓局」，用高壓局的表現來判斷誰適合。</p>
+      <p><b>不會影響：</b>單場戰報的分析（倍數仍是同一場、同職業互比）、個人歷史與走勢、關注名單、沒上戰報的判斷，這些不分類型，所有戰報都算。</p>
+      <p>沒標類型的戰報，各種局都會算進去。</p>
+    </details>
+    <datalist id="bt-opp"><option v-for="o in bt.opponents" :key="o" :value="o"></option></datalist>
+    <div v-if="bt.list.length" class="bt-split">
+      <div class="bt-sel">
+        <a v-for="b in bt.list" :key="b.id" href="#" class="bt-item" :class="{on: bt.open === b.id}" @click.prevent="btSelect(b)">
+          <b>{{ btTime(b.time) }}</b>
+          <span v-if="b.result" class="tag" :class="b.result === 'win' ? 'bt-win' : (b.result === 'lose' ? 'bt-lose' : '')">{{ {win: '勝', lose: '負', draw: '平'}[b.result] }}</span>
+          <span v-if="b.both" class="tag">內推</span><span v-if="b.tag" class="tag">{{ b.tag }}</span>
+          <small class="muted">{{ b.ours === null ? '尚未指定我方' : (b.both ? '兩邊都是我方' : 'vs ' + (b.opponent || b.sides[1 - b.ours].name)) }}</small>
+          <small v-if="b.unmatched" class="warn">{{ b.unmatched }} 人未對到名冊</small>
+        </a>
+      </div>
+      <div class="bt-main">
+        <p v-if="!bt.open || !bt.detail" class="muted pad">從左邊選一場，內容會顯示在這裡；換一場就能直接比對。</p>
+        <template v-for="b in bt.list" :key="b.id"><template v-if="bt.open === b.id && bt.detail">
+          <div class="bt-head">
+            <span><b>{{ btTime(b.time) }}</b>　{{ b.ours === null ? '尚未指定我方' : b.sides[b.ours].name + '(' + b.sides[b.ours].count + ' 人） vs ' + b.sides[1 - b.ours].name + '(' + b.sides[1 - b.ours].count + ' 人）' }}</span>
+            <input :value="b.opponent" list="bt-opp" maxlength="20" placeholder="對手幫會（手動標記）" :disabled="readOnly" @change="btPatch(b, { opponent: $event.target.value })">
+            <input :value="b.tag" list="bt-tags" maxlength="10" class="bt-tag-in" placeholder="局類型（空 = 依場次）" title="手動標局的類型。高壓局＝對上很強或實力相當、打得吃力的局，標了之後，排表的「戰報近況參考」可以選要看一般局還是高壓局。單場分析、個人歷史、關注名單不受影響。空白 = 依連結的排表場次（約戰／幫戰）。" :disabled="readOnly" @change="btPatch(b, { tag: $event.target.value })">
+            <label class="check" title="幫會內推：同一份戰報裡兩個陣營都有自己人（例如進攻團在一邊、防守團在另一邊），兩邊都會統計，各自跟同陣營同職業的人比。"><input type="checkbox" :checked="b.both" :disabled="readOnly || b.ours === null" @change="btPatch(b, { both: $event.target.checked })"> 內推</label>
+            <select :value="b.result" :disabled="readOnly" @change="btPatch(b, { result: $event.target.value })"><option value="">勝負未標記</option><option value="win">勝</option><option value="lose">負</option><option value="draw">平</option></select>
+            <span v-if="b.event_id">已連結 #{{ b.event_id }} <a v-if="!readOnly" href="#" @click.prevent="btPatch(b, { event_id: 0 })">取消</a></span>
+            <span v-else-if="b.suggest.length"><button v-for="e in b.suggest" :key="e.id" class="btn sm" :disabled="readOnly" @click="btPatch(b, { event_id: e.id })">連結：{{ btSuggestText(e) }}</button></span>
+            <span class="grow"></span>
+            <button class="btn sm danger ghost" :disabled="readOnly" @click="btDelete(b)">刪除</button>
+          </div>
+            <div v-if="bt.detail.both" class="bt-sum">
+              <b>內推：怎麼分自己人和敵方</b>
+              <p>名字對得到名冊的就是自己人（下面標「自己人」），其他一律當敵方。個人表現只列自己人。</p>
+              <div v-if="!readOnly" class="row start bt-claim">
+                <span>有自己人沒被標到（改名、小號）：</span>
+                <select v-model="bt.claim.name"><option value="">遊戲裡的名字</option><option v-for="n in btNotOurs()" :key="n" :value="n">{{ n }}</option></select>
+                <span>是</span>
+                <select v-model="bt.claim.mid"><option value="">名冊成員</option><option v-for="m in activeMembers" :key="m.id" :value="m.id">{{ m.name }}（{{ m.cls }}）</option></select>
+                <button class="btn sm" :disabled="!bt.claim.name || !bt.claim.mid" @click="btClaim(b)">指定</button>
+              </div>
+            </div>
+            <div v-if="!bt.detail.both && btSummary()" class="bt-sum">
+              <b>這場重點</b>
+              <p v-if="btSummary().win.length"><span class="bt-hi">領先</span>　{{ btSummary().win.join('、') }}</p>
+              <p v-if="btSummary().lose.length"><span class="bt-lo">落後</span>　{{ btSummary().lose.join('、') }}</p>
+              <p v-if="btSummary().even.length"><span class="muted">差不多</span>　{{ btSummary().even.join('、') }}</p>
+              <small class="muted">雙方合計裡我方佔 55% 以上算領先，45% 以下算落後</small>
+            </div>
+            <div class="bt-ov">
+              <div class="bt-ov-ctl">
+                <button v-for="(sd, si) in bt.detail.sides" :key="si" class="chip" :style="{'--c': 'var(--gold)'}" :class="{on: btOvSide() === si}" @click="bt.ov.side = si">{{ sd.name }}（{{ bt.detail.both ? '自己人 ' + sd.players.filter(x => x.mid).length : (bt.detail.ours === si ? '我方' : '對手') }}・{{ sd.players.length }} 人）</button>
+                <input v-model="bt.ov.q" class="bt-ov-q" placeholder="搜尋玩家" maxlength="20">
+                <label v-if="bt.detail.both" class="check"><input type="checkbox" v-model="bt.ov.mine"> 只看自己人</label>
+                <button class="chip" :class="{on: !bt.ov.cls}" :style="{'--c': 'var(--gold)'}" @click="bt.ov.cls = ''">全部職業</button>
+                <button v-for="c in btOvClasses()" :key="c" class="chip" :style="{'--c': CLS[c]}" :class="{on: bt.ov.cls === c}" @click="bt.ov.cls = bt.ov.cls === c ? '' : c">{{ c }}</button>
+              </div>
+              <div class="bt-scroll"><table class="tbl bt-ovt">
+                <thead><tr><th>#</th><th>玩家</th><th>職業</th><th v-for="c in BT_OV_COLS" :key="c.k" class="bt-sort" :class="{on: bt.ov.sort === c.k}" @click="btOvSort(c.k)">{{ c.k === 'kill' && btHasPair() ? '擊敗/清泉' : c.t }}<small>{{ bt.ov.sort === c.k ? (bt.ov.dir < 0 ? ' ▼' : ' ▲') : '' }}</small></th></tr></thead>
+                <tbody><tr v-for="(p, i) in btOvRows()" :key="p.name + p.cls + p.seq">
+                  <td class="muted">{{ i + 1 }}</td><td><a href="#" class="bt-pn" title="看這個人這場的完整數據" @click.prevent="btOpenPc(p)"><b>{{ p.name }}</b></a><span v-if="bt.detail.both && p.mid" class="tag gold bt-mine">自己人</span></td><td :style="{color: CLS[p.cls]}">{{ p.cls }}</td>
+                  <td v-for="c in BT_OV_COLS" :key="c.k" :class="{dim: c.k === 'kill' ? !p.kill && !p.kill2 : !p[c.k]}">{{ c.k === 'kill' ? btKillText(p) : (p[c.k] ? btNum(p[c.k]) : '—') }}</td>
+                </tr></tbody>
+                <tfoot><tr><td></td><td><b>總計</b></td><td class="muted">{{ btOvRows().length }} 人</td><td v-for="c in BT_OV_COLS" :key="c.k"><b>{{ c.k === 'kill' && btHasPair() ? btNum(btOvTotal('kill')) + '/' + btNum(btOvTotal('kill2')) : btNum(btOvTotal(c.k)) }}</b></td></tr></tfoot>
+              </table></div>
+            </div>
+            <div v-if="bt.detail.ours === null" class="warn">這場還沒指定我方，請在展開的原始數據裡按「改成我方」。</div>
+            <div v-else-if="bt.stats" class="bt-an">
+              <div class="row end"><button class="btn" title="給成員看的：勝負、各項第一、進步最多，不點名表現差的人" @click="btOpenBrief">戰後簡報圖</button><button class="btn primary" title="給幹部看的：亮點、雙方佔比、職業比較" @click="btOpenCard">出圖貼 Discord</button></div>
+              <div class="bt-hl"><div v-for="h in bt.stats.highlights" :key="h.metric" class="bt-hl-card"><small>{{ h.label }}</small><b>{{ h.name }}</b><span><i class="dot" :style="{background: CLS[h.cls]}"></i>{{ h.cls }}・{{ btNum(h.value) }}</span></div></div>
+              <p><button class="btn sm" @click="bt.advOpen = !bt.advOpen">{{ bt.advOpen ? '收起進階分析' : (bt.detail.both ? '進階分析（個人倍數）' : '進階分析（雙方佔比、同職業比較、個人倍數）') }}</button></p>
+              <div v-if="bt.advOpen">
+              <template v-if="!bt.detail.both"><h4>我方佔比<small class="muted">（我方 ÷ 雙方合計，中線 = 五五開；承傷、重傷不判斷好壞）</small></h4>
+              <div class="bt-share"><div v-for="r in btShareRows()" :key="r.k" class="bt-share-row"><span class="bt-lab">{{ r.label }}</span>
+                <div class="bt-bar"><i :style="{width: r.pct + '%'}"></i></div>
+                <span class="bt-pct">{{ r.pct }}%<small :class="(r.k === 'down' ? r.pct < 50 : r.pct >= 50) ? 'bt-hi' : 'bt-lo'"> {{ r.pct >= 50 ? '+' : '' }}{{ (r.pct - 50).toFixed(1) }}</small></span>
+                <small class="muted bt-raw">{{ btNum(r.ours) }} / {{ btNum(r.theirs) }}</small></div></div>
+              <h4>職業人均<select v-model="bt.classMetric"><option value="dp">人傷</option><option value="db">塔傷</option><option value="kill">擊敗</option><option value="heal">治療</option><option value="taken">承傷</option></select>
+                <small class="muted">（每個職業一個人的平均；<span class="bt-key mine"></span>我方　<span class="bt-key"></span>對手；由落後最多排到領先最多）</small></h4>
+              <div class="bt-col-list"><div v-for="r in btClassRows().map(btVsRow)" :key="r.cls" class="bt-col"><div class="bt-col-pct" :class="r.cls2">{{ r.pct }}</div><div class="bt-col-bars"><div class="bt-col-bar mine" :style="{height: r.wa + '%'}"><b>{{ r.a }}</b></div><div class="bt-col-bar" :style="{height: r.wb + '%'}"><b>{{ r.b }}</b></div></div><div class="bt-col-name"><i class="dot" :style="{background: r.color}"></i>{{ r.cls }}</div><small>我方 {{ r.n }} 人・對手 {{ r.m }} 人</small></div></div>
+              </template>
+              <h4>個人表現（自己 ÷ 同組中位數）</h4>
+              <div class="bt-dims">比較組：
+                <label class="check"><input type="checkbox" :checked="bt.dims.includes('cls')" @change="btToggleDim('cls')"> 同職業</label>
+                <label class="check" :title="bt.stats.linked ? '' : '要先連結排表場次'"><input type="checkbox" :checked="bt.dims.includes('role')" :disabled="!bt.stats.linked" @change="btToggleDim('role')"> 同職能（隊伍）</label>
+                <label class="check" :title="bt.stats.linked ? '' : '要先連結排表場次'"><input type="checkbox" :checked="bt.dims.includes('note')" :disabled="!bt.stats.linked" @change="btToggleDim('note')"> 同位置備註</label>
+                <span v-if="!bt.dims.length" class="muted">不勾 = 和我方全部比（職業差異大時不準）</span>
+                <span v-if="!bt.stats.linked" class="muted">連結排表場次後，可用隊伍職能與位置比較</span></div>
+              <div class="bt-scroll"><table class="tbl bt-pt">
+                <thead><tr><th>名字</th><th>職業</th><th>隊伍</th><th>組內</th><th>綜合</th><th>擊敗</th><th>助攻</th><th>人傷</th><th>塔傷</th><th>治療</th><th>承傷</th><th>重傷</th><th title="化羽（素問）／清泉">化羽/清泉</th></tr></thead>
+                <tbody><tr v-for="p in btRows()" :key="p.side + '-' + p.i">
+                  <td><a v-if="p.mid" href="#" @click.prevent="btOpenPlayer(p.mid, p.name)">{{ p.name }}</a><template v-else>{{ p.name }}<small class="warn"> 未對到</small></template><small v-if="bt.stats.both" class="muted"> {{ bt.detail.sides[p.side].name }}</small></td>
+                  <td>{{ p.cls }}</td><td>{{ p.team || '—' }}<small v-if="p.role" class="muted"> {{ p.role }}</small></td>
+                  <td>{{ p.group_n }}<small v-if="p.small" class="warn"> 樣本少</small></td>
+                  <td :class="btRatioCls(btScore(p))"><b>{{ btRatioText(btScore(p)) }}</b><small v-if="btFocusLabel(p)" class="muted bt-focus-tag" :title="'綜合表現只看：' + btFocusLabel(p) + (p.task ? '（' + p.task + '）' : '')"> 看 {{ btFocusLabel(p) }}</small></td>
+                  <td v-for="k in ['kill','assist','dp','db','heal','taken','down','hq']" :key="k" :class="btRatioCls(p.m[k].ratio, k)">{{ btRatioText(p.m[k].ratio) }}</td>
+                </tr></tbody></table></div>
+              <p class="muted">倍數 = 自己 ÷ 同組中位數（1× 就是剛好中間）。承傷、治療先換成占我方總量的百分比再比。同組中位數是 0 的項目顯示「—」。</p>
+              </div>
+            </div>
+            <p><a href="#" @click.prevent="bt.rawOpen = !bt.rawOpen">{{ bt.rawOpen ? '收起原始數據' : '展開原始數據' }}</a></p>
+            <div v-if="bt.rawOpen" class="bt-sides">
+              <div v-for="(s, si) in bt.detail.sides" :key="si" class="bt-side">
+                <h4>{{ s.name }}<template v-if="!bt.detail.both"><span v-if="bt.detail.ours === si" class="tag gold"> 我方</span><span v-else class="tag"> 對手</span></template>
+                  <button v-if="!readOnly && bt.detail.ours !== si && !bt.detail.both" class="btn sm" @click="btPatch(b, { ours: si })">改成我方</button></h4>
+                <table class="tbl">
+                  <thead><tr><th>名字</th><th>職業</th><th>{{ btHasPair() ? '擊敗/清泉' : '擊敗' }}</th><th>助攻</th><th>人傷</th><th>塔傷</th><th>治療</th><th>承傷</th><th>重傷</th></tr></thead>
+                  <tbody><tr v-for="p in s.players" :key="p.name + p.cls + p.seq">
+                    <td>{{ p.name }}<small v-if="!bt.detail.both && bt.detail.ours === si && p.mid === null" class="warn"> 未對到</small><span v-if="bt.detail.both && p.mid" class="tag gold bt-mine">自己人</span></td>
+                    <td>{{ p.cls }}</td><td>{{ p.kill }}<template v-if="p.kill2 !== undefined">/{{ p.kill2 }}</template></td><td>{{ p.assist }}</td><td>{{ btNum(p.dp) }}</td><td>{{ btNum(p.db) }}</td><td>{{ btNum(p.heal) }}</td><td>{{ btNum(p.taken) }}</td><td>{{ p.down }}</td>
+                  </tr></tbody>
+                </table>
+              </div>
+            </div>
+        </template></template>
+      </div>
+    </div>
+    </template>
+
+    <div v-if="bt.view==='opp'" class="bt-opp">
+      <p v-if="!bt.oppList.length" class="muted">還沒有對手資料。到「場次」列表，在每場的「對手幫會」欄手動標記對手，同一個對手標記的場次越多，分析越準。</p>
+      <template v-else>
+        <div class="bt-watch-list"><a v-for="o in bt.oppList" :key="o.name" href="#" class="bt-chip" :class="{'bt-chip-on': o.name === bt.oppName}" @click.prevent="btSelectOpp(o.name)">{{ o.name }}<small class="muted"> {{ o.n }} 場・{{ btOppRecordText(o) }}</small></a></div>
+        <div v-if="bt.opp" class="bt-an">
+          <h4>{{ bt.opp.name }}<small class="muted">交手 {{ bt.opp.n }} 場：{{ btOppRecordText(bt.opp) }}<template v-if="bt.opp.record.unmarked">（另有 {{ bt.opp.record.unmarked }} 場沒標勝負）</template>
+            <template v-if="bt.opp.recent.n >= 2">・近 {{ bt.opp.recent.n }} 場 {{ bt.opp.recent.win }} 勝 {{ bt.opp.recent.lose }} 負</template></small></h4>
+          <p v-if="bt.opp.small" class="warn">只交手 {{ bt.opp.n }} 場，樣本少，先當參考。對手玩家只靠名字推測，同名可能是不同人、對手也可能改名。</p>
+          <p v-else class="muted">對手玩家只靠名字推測，同名可能是不同人、對手也可能改名。這些資料只有幹部看得到，保留 3 個月。</p>
+
+          <div class="bt-pl">
+            <div><h4>強弱走勢<small class="muted">（我方人傷占比，虛線 = 五五開；實心勝、空心負）</small></h4>
+              <svg v-if="btOppTrend()" :viewBox="'0 0 ' + btOppTrend().W + ' ' + btOppTrend().H" class="bt-trend" role="img" aria-label="強弱走勢">
+                <line x1="0" :y1="btOppTrend().base" :x2="btOppTrend().W" :y2="btOppTrend().base" class="t-base"/>
+                <polyline :points="btOppTrend().line" class="t-line"/>
+                <circle v-for="(d, i) in btOppTrend().dots" :key="i" :cx="d.x" :cy="d.y" r="4.5" :class="['t-dot', d.result === 'win' ? 't-win' : (d.result === 'lose' ? 't-lose' : 't-none')]"><title>{{ d.t }} 我方 {{ d.s }}%</title></circle></svg>
+              <p v-else class="muted">至少要 2 場才畫得出走勢。</p></div>
+            <div><h4>對手陣容<small class="muted">（各場對手的職業人數）</small></h4>
+              <div v-for="r in bt.opp.roster" :key="r.id" class="bt-stack"><span class="bt-st-t">{{ btTime(r.time) }}</span>
+                <div class="bt-st-bar"><i v-for="(n, c) in r.classes" :key="c" :style="{flex: n, background: CLS[c]}" :title="c + ' ' + n + ' 人'"></i></div><span class="bt-st-n">{{ r.n }} 人</span></div>
+              <div class="bt-legend"><span v-for="c in btOppClasses()" :key="c"><i class="dot" :style="{background: CLS[c]}"></i>{{ c }}</span></div></div>
+          </div>
+
+          <h4>職業對位 我方 ÷ 對手<select v-model="bt.oppMetric"><option value="dp">人傷</option><option value="db">塔傷</option><option value="kill">擊敗</option><option value="heal">治療</option><option value="taken">承傷</option></select>
+            <small class="muted">（跨 {{ bt.opp.n }} 場累計人均；中線 = 一樣；排最前面的是一直輸的職業）</small></h4>
+          <div class="bt-share"><div v-for="r in btOppMatchRows()" :key="r.cls" class="bt-share-row"><span class="bt-lab"><i class="dot" :style="{background: CLS[r.cls]}"></i>{{ r.cls }}</span>
+            <div class="bt-bar"><i :style="{width: Math.min(r.ratio, 2) / 2 * 100 + '%'}"></i></div>
+            <span class="bt-pct">{{ r.ratio.toFixed(2) }}×</span><small class="muted bt-raw">累計 {{ r.n }} 對 {{ r.m }} 人次</small></div></div>
+
+          <h4>對手核心<small class="muted">（每場平均；依名字推測）</small></h4>
+          <div class="bt-core"><div v-for="(c, k) in bt.opp.core" :key="k"><b>{{ c.label }}</b>
+            <ol><li v-for="r in c.rows" :key="r.name">{{ r.name }}<small class="muted"> {{ r.cls }}・{{ r.n }} 場・{{ btNum(r.avg) }}</small></li></ol>
+            <span v-if="!c.rows.length" class="muted">沒有資料</span></div></div>
+
+          <h4>名單變動<small class="muted">（最近兩場）</small></h4>
+          <p v-if="!bt.opp.change.compared" class="muted">要至少 2 場才能比。</p>
+          <div v-else class="bt-chg"><div><b>新面孔 {{ bt.opp.change.new_n }} 人</b><p class="muted">{{ bt.opp.change.new.join('、') || '沒有' }}</p></div>
+            <div><b>消失 {{ bt.opp.change.gone_n }} 人</b><p class="muted">{{ bt.opp.change.gone.join('、') || '沒有' }}</p></div></div>
+        </div>
+      </template>
+    </div>
+  </section>
+
+  <div v-if="sc.show" class="modal" @click.self="sc.show=false"><div class="dlg wide">
+    <h3>對手情報<small class="muted">（依你標記的對手幫會；只有幹部看得到）</small></h3>
+    <p v-if="!sc.list.length" class="muted">還沒有標記過對手。到「戰報」頁的場次列表標記每場的對手幫會，這裡就會有資料。</p>
+    <template v-else>
+      <div class="bt-watch-list"><a v-for="o in sc.list" :key="o.name" href="#" class="bt-chip" :class="{'bt-chip-on': o.name === sc.name}" @click.prevent="scoutPick(o.name)">{{ o.name }}<small class="muted"> {{ o.n }} 場</small></a></div>
+      <div v-if="sc.d" class="bt-an">
+        <h4>{{ sc.d.name }}<small class="muted">交手 {{ sc.d.n }} 場：{{ btOppRecordText(sc.d) }}<template v-if="sc.d.recent.n >= 2">・近 {{ sc.d.recent.n }} 場 {{ sc.d.recent.win }} 勝 {{ sc.d.recent.lose }} 負</template></small></h4>
+        <p v-if="sc.d.small" class="warn">只交手 {{ sc.d.n }} 場，樣本少，先當參考。</p>
+        <template v-if="scoutLast()">
+          <h4>上次陣容<small class="muted">({{ btTime(scoutLast().time) }},{{ scoutLast().n }} 人）</small></h4>
+          <div class="bt-st-bar big"><i v-for="(n, c) in scoutLast().classes" :key="c" :style="{flex: n, background: CLS[c]}" :title="c + ' ' + n + ' 人'"></i></div>
+          <div class="bt-legend"><span v-for="(n, c) in scoutLast().classes" :key="c"><i class="dot" :style="{background: CLS[c]}"></i>{{ c }} {{ n }}</span></div>
+        </template>
+        <template v-if="scoutWeak().length">
+          <h4>我方吃虧的職業對位<small class="muted">（跨場累計人均人傷，我方 ÷ 對手，越低越吃虧）</small></h4>
+          <ul class="bt-weak"><li v-for="r in scoutWeak()" :key="r.cls"><i class="dot" :style="{background: CLS[r.cls]}"></i>{{ r.cls }}<b> {{ r.ratio.toFixed(2) }}×</b><small class="muted"> 累計 {{ r.n }} 對 {{ r.m }} 人次</small></li></ul>
+        </template>
+        <p class="muted">對手玩家只靠名字推測，同名可能是不同人；陣容也可能臨時調整。</p>
+      </div>
+    </template>
+    <div class="row end"><button class="btn" @click="sc.show=false">關閉</button></div>
+  </div></div>
+
+  <div v-if="bt.pc" class="modal" @click.self="bt.pc=null"><div class="dlg bt-pc">
+    <h3><span :style="{color: CLS[bt.pc.p.cls]}">{{ bt.pc.p.name }}</span><small class="muted"> {{ bt.pc.p.cls }}・{{ bt.pc.side }}（{{ bt.pc.n }} 人）</small></h3>
+    <svg viewBox="-30 -5 260 200" class="bt-radar" role="img" aria-label="雷達圖">
+      <polygon :points="bt.pc.radar.ring" class="r-ring"/><polygon :points="bt.pc.radar.mid" class="r-ring r-mid"/>
+      <polygon :points="bt.pc.radar.me" class="r-me"/>
+      <text v-for="a in bt.pc.radar.axes" :key="a.l" :x="a.x" :y="a.y" text-anchor="middle" class="r-lab">{{ a.l }}</text></svg>
+    <p class="muted small">各項以這一邊「該項最高的人」為滿格，看這個人偏哪一種打法。</p>
+    <div class="bt-pc-grid"><div v-for="c in bt.pc.stats" :key="c.k"><small>{{ c.t }}</small><b>{{ c.v ? btNum(c.v) : '—' }}</b><span v-if="c.v" class="muted">全隊第 {{ c.rank }} 名<template v-if="bt.pc.sameN > 1">・{{ bt.pc.p.cls }}第 {{ c.crank }}／{{ bt.pc.sameN }}</template><b v-if="c.last" class="bt-lo"> ⚠ 墊底</b></span></div></div>
+    <div class="row end"><button v-if="bt.pc.p.mid" class="btn" @click="btOpenPlayer(bt.pc.p.mid, bt.pc.p.name); bt.pc = null">這個人的歷史表現</button><button class="btn" @click="bt.pc=null">關閉</button></div>
+  </div></div>
+  <div v-if="bt.player" class="modal" @click.self="bt.player=null"><div class="dlg wide bt-pdlg">
+    <h3>{{ bt.player.name }}<small class="muted"> {{ bt.player.cls }}・近 {{ bt.player.rows.length }} 場（同職業比較）</small></h3>
+    <p v-if="!bt.player.rows.length" class="muted">還沒有這個人的戰報。</p>
+    <div v-else>
+      <p v-if="btPlayerSum(bt.player.rows)" class="bt-plsum" :class="btPlayerSum(bt.player.rows).cls">{{ btPlayerSum(bt.player.rows).text }}</p>
+      <div class="bt-pl">
+        <div><h4>各項表現<small class="muted">（近 {{ bt.player.rows.length }} 場平均，豎線 = 同職業中位數 1×；<span class="bt-focus-tag">★</span> = 評分重點）</small></h4>
+          <div class="bt-bars"><div v-for="b in btPlayerBars(bt.player.rows)" :key="b.k" class="bt-bar-row" :title="b.tip">
+            <span class="bt-bar-l">{{ b.l }}<i v-if="b.star" class="bt-focus-tag">★</i></span>
+            <span class="bt-bar-t"><i class="bt-bar-f" :class="b.cls" :style="{width: b.w + '%'}"></i><i class="bt-bar-mid"></i></span>
+            <span class="bt-bar-v" :class="b.cls">{{ b.v.toFixed(2) }}×</span></div></div>
+          <p class="muted small">重傷是越高越不好；其他項目越高越好。</p></div>
+        <div v-if="btTrend(bt.player.rows)"><h4>綜合表現走勢<small class="muted">（左舊右新；虛線 = 1×；實心 = 勝、空心 = 負）</small></h4>
+          <svg :viewBox="'0 0 ' + btTrend(bt.player.rows).W + ' ' + btTrend(bt.player.rows).H" class="bt-trend bt-trend-big" role="img" aria-label="折線圖">
+            <rect :x="btTrend(bt.player.rows).L" :y="btTrend(bt.player.rows).lowY" :width="btTrend(bt.player.rows).W - btTrend(bt.player.rows).L - 4" :height="btTrend(bt.player.rows).y0 - btTrend(bt.player.rows).lowY" class="t-lowzone"/>
+            <g v-for="g in btTrend(bt.player.rows).grid" :key="g.l"><line :x1="btTrend(bt.player.rows).L" :y1="g.y" :x2="btTrend(bt.player.rows).W - 4" :y2="g.y" :class="g.l === '1×' ? 't-base' : 't-grid'"/><text :x="btTrend(bt.player.rows).L - 4" :y="g.y + 4" text-anchor="end" class="t-ax">{{ g.l }}</text></g>
+            <polyline :points="btTrend(bt.player.rows).line" class="t-line"/>
+            <g v-for="(d, i) in btTrend(bt.player.rows).dots" :key="i"><circle :cx="d.x" :cy="d.y" r="4.5" :class="['t-dot', d.result === 'win' ? 't-win' : (d.result === 'lose' ? 't-lose' : 't-none')]"><title>{{ d.t }} {{ d.s }}×</title></circle>
+              <text :x="d.x" :y="d.y - 9" text-anchor="middle" class="t-val" :class="{'t-val-lo': d.s < btLow}">{{ d.s.toFixed(1) }}</text>
+              <text :x="d.x" :y="btTrend(bt.player.rows).H - 4" text-anchor="middle" class="t-ax">{{ d.d }}</text></g></svg>
+          <p class="muted small">黃底區 = 低於 {{ btLow }}×（偏低）。只畫樣本夠的場次。</p></div>
+      </div>
+      <div class="tbl-wrap"><table class="tbl bt-ptbl"><thead><tr><th>時間</th><th>對手</th><th>勝負</th><th>位置</th><th>綜合</th><th v-for="c in btPlayerCols" :key="c.k">{{ c.l }}</th></tr></thead>
+        <tbody><tr v-for="r in bt.player.rows" :key="r.id"><td>{{ btTime(r.time) }}</td><td>{{ r.opponent || '—' }}</td><td>{{ {win:'勝',lose:'負',draw:'平'}[r.result] || '—' }}</td><td class="muted">{{ r.task || '—' }}</td>
+          <td :class="btRatioCls(r.score)"><b>{{ btRatioText(r.score) }}</b><small v-if="r.small" class="warn"> 樣本少</small></td>
+          <td v-for="c in btPlayerCols" :key="c.k" :class="[btRatioCls(r.ratio[c.k], c.k), {'bt-star': (r.focus || []).includes(c.k)}]">{{ btRatioText(r.ratio[c.k]) }}</td></tr></tbody></table></div>
+    </div>
+    <div class="row end"><button class="btn" @click="bt.player=null">關閉</button></div>
+  </div></div>
+
+  <div v-if="bt.show" class="modal" @click.self="bt.show=false"><div class="dlg xwide">
+    <h3>上傳戰後數據</h3>
+    <div class="row start"><label class="btn primary file-btn" :class="{disabled: bt.busy}">選擇戰報 CSV<input type="file" accept=".csv,text/csv" multiple hidden :disabled="bt.busy" @change="btPick"></label><b v-if="bt.files.length">已選 {{ bt.files.length }} 個檔</b>
+      <span class="muted">一次最多 100 個（每天上限也是 100 個）。重複匯出的檔會自動略過，超過 3 個月的不收。</span></div>
+    <template v-if="bt.res">
+      <p>已存入 {{ bt.res.saved }} 場<span v-if="bt.res.duplicate">，重複略過 {{ bt.res.duplicate }}</span><span v-if="bt.res.too_old">，超過保留期限略過 {{ bt.res.too_old }}</span>。</p>
+      <p v-for="f in bt.res.failed" :key="f.name" class="warn">{{ f.name }}:{{ f.error }}</p>
+    </template>
+    <table v-if="bt.prev.length" class="tbl">
+      <thead><tr><th>檔案</th><th>時間</th><th>我方是哪一邊</th><th>排表場次</th><th>內推</th><th>對手幫會</th><th>狀態</th></tr></thead>
+      <tbody><tr v-for="(p, i) in bt.prev" :key="i">
+        <td>{{ p.name }}</td>
+        <template v-if="p.ok">
+          <td>{{ btTime(p.time) }}</td>
+          <td><select :value="bt.files[i].ours === null ? '' : bt.files[i].ours" @change="btSetOurs(i, $event.target.value)">
+            <option v-if="bt.files[i].ours === null" value="">請選擇</option>
+            <option v-for="(s, si) in p.sides" :key="si" :value="si">{{ s.name }}({{ s.count }} 人）</option></select></td>
+          <td><select v-if="p.events.length" :value="bt.files[i].event_id || 0" @change="btSetEvent(i, $event.target.value)"><option :value="0">不連結</option><option v-for="e in p.events" :key="e.id" :value="e.id">{{ btSuggestText(e) }}</option></select><span v-else class="muted">那天沒有場次</span></td>
+          <td><input type="checkbox" :checked="bt.files[i].both" title="內推：兩個陣營都有自己人" aria-label="內推" @change="btSetBoth(i, $event.target.checked)"></td>
+          <td><span v-if="bt.files[i].both" class="muted">—</span><input v-else class="bt-opp-in" :value="bt.files[i].opponent" list="bt-opp" maxlength="20" placeholder="對手幫會" @input="bt.files[i].opponent = $event.target.value; bt.files[i].oppEdited = true"></td>
+          <td><span v-if="p.duplicate" class="muted">重複，略過</span><span v-else-if="p.too_old" class="muted">超過 3 個月，略過</span><span v-else-if="bt.files[i].ours === null" class="warn">請選我方</span><span v-else class="tag green">可存入</span></td>
+        </template>
+        <template v-else><td colspan="6" class="warn">{{ p.error }}</td></template>
+      </tr></tbody>
+    </table>
+    <div v-if="btChecks().length" class="bt-checks"><b>⚠ 存入前確認一下（不影響存入）</b><p v-for="(c, i) in btChecks()" :key="i"><span class="muted">{{ c.file }}：</span>{{ c.text }}</p></div>
+    <template v-if="btUnmatched().length">
+      <h4>{{ bt.files.some(f => f.both) ? '' : '我方' }}有 {{ btUnmatched().length }} 個名字沒對到名冊</h4>
+      <p v-if="bt.files.some(f => f.both)" class="warn">內推的檔兩邊的名字都列出來了，裡面會有敵方的人：只要指定自己人，敵方不用管。</p>
+      <p class="muted">選對應的成員（改名、小號），或標成「不是成員」（外援、路人）。不選的先不處理，之後還能再指定。</p>
+      <div class="bt-map"><div v-for="n in btUnmatched()" :key="n" class="bt-maprow"><span>{{ n }}</span>
+        <select :value="bt.map[n] === undefined ? '' : bt.map[n]" @change="bt.map[n] = $event.target.value"><option value="">先不處理</option><option value="0">不是幫會成員</option><option v-for="m in activeMembers" :key="m.id" :value="m.id">{{ m.name }}({{ m.cls }})</option></select></div></div>
+    </template>
+    <div class="row end"><button class="btn" @click="bt.show=false">關閉</button><button class="btn primary" :disabled="bt.busy || !btReady()" @click="btImport">存入戰報</button></div>
+  </div></div>
+
+  <!-- ================= 名冊 ================= -->
+  <section v-if="tab==='roster'" class="page">
+    <div v-if="!multi" class="bar guild-bar">
+      <label class="check">幫會名稱 <input v-model="guildEdit" maxlength="20" @keyup.enter="saveGuild"></label>
+      <button class="btn" :disabled="!guildEdit.trim() || guildEdit.trim() === guild" @click="saveGuild">儲存名稱</button>
+    </div>
+    <div class="bar">
+      <input v-model="rq" placeholder="搜尋名字">
+      <select v-model="rcls"><option value="">全部職業</option><option v-for="c in classes" :key="c">{{ c }}</option></select>
+      <select v-if="!gOn" v-model="rkind"><option value="">全部類別</option><option value="guild">幫會成員</option><option value="俱樂部">俱樂部</option><option value="外援">外援</option><option value="試訓">試訓</option></select>
+      <template v-else>
+        <select v-model="rgid"><option value="">全部幫別</option><option v-for="g in groups.guilds" :key="g.id" :value="g.id">{{ g.name }}</option><option value="-">無幫別</option></select>
+        <select v-model="rcid"><option value="">全部俱樂部</option><option v-for="c in groups.clubs" :key="c.id" :value="c.id">{{ c.name }}</option><option value="-">無俱樂部</option></select>
+      </template>
+      <label v-if="newIds.length" class="check" title="剛匯入的人，確認幫別與俱樂部有沒有放對"><input type="checkbox" v-model="onlyNew"> 只看這次匯入新增（{{ newIds.length }}）</label>
+      <label v-if="pendingCount" class="check"><input type="checkbox" v-model="onlyPending"> 只看待確認（{{ pendingCount }}）</label>
+      <span v-if="!gOn" class="muted" :class="{red: guildMembers.length > GUILD_CAP}">共 {{ guildMembers.length }} / {{ GUILD_CAP }} 人<template v-if="guildFull">（已滿員）</template><template v-if="clubCount">，俱樂部 {{ clubCount }} 人</template><template v-if="guestCount">，外援 {{ guestCount }} 人</template><template v-if="trialCount">，試訓 {{ trialCount }} 人</template></span>
+      <span v-else class="muted grp-stats"><span v-for="s in groupStats" :key="s.id" :class="{red: s.n > s.cap}">{{ s.name }} {{ s.n }}/{{ s.cap }}</span><span v-if="guestCount">外援 {{ guestCount }}</span><span v-if="trialCount">試訓 {{ trialCount }}</span></span>
+      <span class="grow"></span>
+      <button v-if="mgAsk" class="btn ghost" :disabled="mgBusy || !!mgSent" title="一個伺服器管多個幫與俱樂部時使用" @click="requestMultiGuild">{{ mgSent ? '已申請多幫管理' : '申請多幫管理' }}</button>
+      <button v-if="gOn" class="btn help-btn" @click="openGroupHelp">多幫管理使用說明<i v-if="!mgHelpSeen" class="help-new">新</i></button>
+      <button v-if="gOn && canEditGroups" class="btn" @click="openGroups">幫別與俱樂部設定</button>
+      <button class="btn" title="名冊、排表候補、匯出圖都照這個職業順序排" @click="openClsOrder">職業順序</button>
+      <button class="btn" @click="openAddMember(false)">新增成員</button>
+      <button v-if="pendingCount" class="btn" @click="confirmAllPending">全部確認</button>
+      <button class="btn" data-tour="roster-import" @click="openImport">匯入名冊</button>
+      <a class="btn" href="#" @click.prevent="dlMembersCsv">下載名冊</a>
+    </div>
+    <div v-if="rSel.length" class="row start r-sel-bar">
+      <span>已勾選 {{ rSel.length }} 人</span>
+      <button class="btn danger" @click="leaveSelected">勾選的 {{ rSel.length }} 人離幫</button>
+      <button class="btn ghost" @click="rSel = []">取消勾選</button>
+      <span class="muted small">離幫只是標記，月結、戰報等紀錄都會保留；之後重新上傳名冊，同名的人會自動重新入幫。</span>
+    </div>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th><input type="checkbox" title="全選目前列出的人（有搜尋或篩選時只選列出的）" :checked="rosterRows.length > 0 && rosterRows.every(m => rSel.includes(m.id))" @change="rSelAll($event.target.checked)"></th><th>#</th><th>名字</th><th>職業</th><th>副職業</th><th title="一鍵建議排表用：主力優先上場，候補只在人不夠時補位">上場優先度</th><template v-if="gOn"><th>幫別</th><th>俱樂部</th></template><th v-else>類別</th><th>備註</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="m in rosterRows" :key="m.id" :class="{'row-check': (m.note||'').includes('待確認')}">
+            <td><input type="checkbox" :value="m.id" v-model="rSel"></td>
+            <td>{{ m.id }}</td>
+            <td><i class="dot" :style="{background: CLS[m.cls]}"></i><input class="inl" :value="m.name" @change="patchMember(m, {name: $event.target.value})"></td>
+            <td>
+              <select :value="m.cls" @change="changeClass(m, $event)"><option v-if="isTrial(m)" value="">未定</option><option v-for="c in classes" :key="c">{{ c }}</option></select>
+            </td>
+            <td><select :value="m.cls2 || ''" @change="patchMember(m, {cls2: $event.target.value})"><option value="">無</option><option v-for="c in classes.filter(x => x !== m.cls)" :key="c">{{ c }}</option></select></td>
+            <td><select :value="tierOf(m)" @change="patchMember(m, {tier: $event.target.value})"><option value="main">主力</option><option value="normal">一般</option><option value="bench">候補</option></select></td>
+            <template v-if="gOn">
+              <td><select :value="m.gid || ''" @change="patchMember(m, {gid: $event.target.value})"><option value="">無</option><option v-for="g in groups.guilds" :key="g.id" :value="g.id">{{ g.name }}</option></select></td>
+              <td><select :value="m.cid || ''" @change="patchMember(m, {cid: $event.target.value})"><option value="">無</option><option v-for="c in groups.clubs" :key="c.id" :value="c.id">{{ c.name }}</option></select><span v-if="m.external && !m.gid && !m.cid" class="tag gold">外援</span></td>
+            </template>
+            <td v-else><select :value="kindOf(m)" @change="patchMember(m, {source: $event.target.value, external: !!$event.target.value})">
+              <option value="">幫會成員</option><option value="俱樂部">俱樂部</option><option value="外援">外援</option><option value="試訓">試訓</option></select></td>
+            <td><input class="inl wide" :value="m.note" @change="patchMember(m, {note: $event.target.value})"></td>
+            <td class="nowrap"><button v-if="isPending(m)" class="btn sm" title="名字確認沒問題後按這裡，會清掉備註的「待確認」" @click="confirmMember(m)">確認無誤</button> <button class="btn ghost sm" :title="'設定誰不要跟他同隊、誰想跟他同隊（排表時提醒）'" @click="openPair(m)">配對{{ (m.avoid || []).length + (m.prefer || []).length ? '（' + ((m.avoid || []).length + (m.prefer || []).length) + '）' : '' }}</button> <button class="btn danger ghost sm" @click="removeMember(m)">離幫</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div v-if="imOpen" class="modal" @click.self="imOpen=false"><div class="dlg xwide">
+      <h3>匯入名冊</h3>
+      <template v-if="imBlocks">
+        <p class="muted">檔案「{{ imFileName }}」裡有兩個陣營，請選自己幫會那一邊。選好後，名冊還沒有的新人會自動勾好；是外援或朋友的，用「新增的人類別」一次設定，或在右邊逐列改。</p>
+        <div class="row start im-pick"><label>陣營<select v-model.number="imBlock" @change="imPickBlock"><option v-if="imBlock < 0" :value="-1">請選擇自己幫會那一邊</option><option v-for="(b, i) in imBlocks" :key="i" :value="i">{{ b.guild || ('陣營 ' + (i + 1)) }}({{ b.rows.length }} 人，和名冊相同 {{ b.matched }} 人）</option></select></label>
+          <button class="btn" @click="imBackToText">改用貼上文字</button></div>
+        <p v-if="imPicked().filter(r => !r.existing_id).length + guildMembers.length > GUILD_CAP && imPicked().some(r => !r.existing_id && !r.source)" class="warn">⚠ 勾選的幫會成員加入後會超過 {{ GUILD_CAP }} 人上限（目前 {{ guildMembers.length }} 人）。外援與俱樂部不算在內。</p>
+        <p v-if="imBlock < 0" class="warn">和名冊對不出是哪一邊，請先選自己幫會那一邊，不要選到對方。</p>
+        <template v-else>
+          <div class="im-sum">
+            <button type="button" class="im-chip" :class="{on: !imFilter}" @click="imFilter=''">全部 {{ imRows.length }}</button>
+            <button v-if="imStat().new" type="button" class="im-chip c-new" :class="{on: imFilter==='new'}" @click="imFilter = imFilter==='new' ? '' : 'new'">新增 {{ imStat().new }}</button>
+            <button v-if="imStat().returning" type="button" class="im-chip" :class="{on: imFilter==='returning'}" @click="imFilter = imFilter==='returning' ? '' : 'returning'">重新入幫 {{ imStat().returning }}</button>
+            <button v-if="imStat().update" type="button" class="im-chip c-upd" :class="{on: imFilter==='update'}" @click="imFilter = imFilter==='update' ? '' : 'update'">職業變更 {{ imStat().update }}</button>
+            <button v-if="imStat().bad_class" type="button" class="im-chip c-bad" :class="{on: imFilter==='bad_class'}" @click="imFilter = imFilter==='bad_class' ? '' : 'bad_class'">看不懂職業 {{ imStat().bad_class }}</button>
+            <span class="muted">已有且職業相同的 {{ imStat().same }} 人不列出</span>
+          </div>
+          <p class="muted">名冊還沒有的人用綠色標出，已經幫你勾好，確認後按下方按鈕加入。看不懂職業的要先選職業才能勾。</p>
+          <div class="row start im-tools"><button class="btn" @click="imPickOnly('new')">只勾新增</button><button class="btn" @click="imPickAll(true)">全選</button><button class="btn" @click="imPickAll(false)">全不選</button>
+            <label v-if="imStat().new" class="im-kind">新增的人類別<select v-model="imKind" @change="imSetKind"><option value="">幫會成員</option><option value="俱樂部">俱樂部</option><option value="外援">外援</option></select></label></div>
+        </template>
+        <div class="im-list">
+          <table class="tbl">
+            <thead><tr><th>勾選</th><th>名字</th><th>職業</th><th>判斷</th><th>類別</th></tr></thead>
+            <tbody>
+              <tr v-for="r in imShown()" :key="r.line" :class="{leave: !r.pick, 'im-new': r.status==='new'}">
+                <td><input type="checkbox" v-model="r.pick" :disabled="!r.cls"></td>
+                <td>{{ r.name }}<small v-if="r.similar_to" class="warn"> 和「{{ r.similar_to }}」很像，確認不是打錯字</small></td>
+                <td>
+                  <select v-if="r.status==='bad_class'" v-model="r.cls" :class="{warn: !r.cls}">
+                    <option :value="null">「{{ r.cls_raw }}」請選擇職業</option><option v-for="c in classes" :key="c" :value="c">{{ c }}</option>
+                  </select>
+                  <template v-else><i class="dot" :style="{background: CLS[r.cls]}"></i>{{ r.cls }}</template>
+                </td>
+                <td><span class="tag" :class="imTag(r)">{{ imStatusText(r) }}</span></td>
+                <td><select v-model="r.source" :disabled="!!r.existing_id"><option value="">幫會成員</option><option value="俱樂部">俱樂部</option><option value="外援">外援</option></select></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      <template v-else>
+      <div class="row start"><label class="btn primary file-btn">上傳遊戲數據 CSV<input type="file" accept=".csv,text/csv" hidden @change="imFile"></label><span class="muted">戰後數據圖匯出的檔案</span></div>
+      <div class="row start"><label class="btn primary file-btn">載入 Excel<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="imXlsx"></label>
+        <a class="btn" href="#" @click.prevent="dlImportTemplate">下載空白 Excel</a><span class="muted">欄位：名字、主職、二職{{ gOn ? '、幫別、俱樂部' : '、類別' }}</span></div>
+      <p class="muted">或從 Excel、Google 試算表選取「名字、主職」（可再加二職{{ gOn ? '、幫別、俱樂部' : '、類別' }}、備註欄）直接複製，貼到下面。有標題列時依標題對應欄位；沒有標題列時，第一個職業當主職、第二個當二職。簡體字與常見打錯字（歲夢、朝光…）會自動修正，會先預覽，確認後才寫入。</p>
+      <textarea v-model="imText" rows="7" class="paste" :placeholder="gOn ? '名字\t主職\t二職\t幫別\t俱樂部\n小明\t龍吟\t素問\t' + ((groups.guilds[0] || {}).name || '') + '\t\n小華\t素問' : '名字\t主職\t二職\n小明\t龍吟\t素問\n小華\t素問'"></textarea>
+      <div class="row"><button class="btn primary" :disabled="!imText.trim() || imBusy" @click="imParse">{{ imRows ? '重新解析' : '解析' }}</button></div>
+      <template v-if="imRows">
+        <p v-if="guildMembers.length + imCount('add') > GUILD_CAP" class="warn">⚠ 匯入後幫會成員會超過 {{ GUILD_CAP }} 人上限（目前 {{ guildMembers.length }} 人，將新增 {{ imCount('add') }} 人）。</p>
+        <p class="muted">共 {{ imRows.length }} 列：新增 {{ imCount('add') }}、更新 {{ imCount('update') }}、略過 {{ imRows.length - imCount('add') - imCount('update') }}。</p>
+        <ul class="im-help muted">
+          <li><b>判斷</b>：系統比對現有名冊後看出的結果（例如「新增」=名冊還沒有這個人、「已有，資料相同」=不用動）。</li>
+          <li><b>動作</b>：確認後實際會做的事，已幫你選好，<b>一般不用改</b>；想特別處理某人再手動改成「新增 / 更新資料 / 略過」（略過=這列不匯入，會變灰）。</li>
+        </ul>
+        <div class="im-list">
+          <table class="tbl">
+            <thead><tr><th>行</th><th>名字</th><th>主職</th><th>二職</th><th v-if="gOn">幫別 / 俱樂部</th><th v-else>類別</th><th title="系統比對現有名冊後看出的結果">判斷</th><th title="確認後實際會做的事，可以手動改">動作</th></tr></thead>
+            <tbody>
+              <tr v-for="r in imRows" :key="r.line" :class="{leave: r.action==='skip'}">
+                <td>{{ r.line }}</td>
+                <td>{{ r.name }}<small v-if="r.similar_to" class="warn"> 和「{{ r.similar_to }}」很像，確認不是打錯字</small><small v-if="r.warn" class="warn"> {{ r.warn }}</small></td>
+                <td>
+                  <select v-if="r.status==='bad_class'" v-model="r.cls" @change="imPickCls(r)" :class="{warn: !r.cls}">
+                    <option :value="null">「{{ r.cls_raw }}」請選擇職業</option><option v-for="c in classes" :key="c" :value="c">{{ c }}</option>
+                  </select>
+                  <template v-else><i class="dot" :style="{background: CLS[r.cls]}"></i>{{ r.cls }}</template>
+                </td>
+                <td><template v-if="r.cls2"><i class="dot" :style="{background: CLS[r.cls2]}"></i>{{ r.cls2 }}</template><span v-else class="muted">—</span></td>
+                <td v-if="gOn" class="small">{{ imGroupText(r) }}</td>
+                <td v-else class="small">{{ r.source || (r.existing_id ? '—' : '幫會成員') }}</td>
+                <td><span class="tag" :class="imTag(r)">{{ imStatusText(r) }}</span></td>
+                <td><select v-model="r.action" :disabled="!r.cls || r.status==='bad_name'">
+                  <option value="add" :disabled="!!r.existing_id && r.status!=='bad_class'">新增</option>
+                  <option value="update" :disabled="!r.existing_id">更新資料</option>
+                  <option value="skip">略過</option></select></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
+      </template>
+      <div class="row"><button class="btn" @click="imOpen=false">關閉</button>
+        <button v-if="imBlocks" class="btn primary" :disabled="imBusy || !imPicked().length" @click="imApply">{{ imPickedText() }}</button>
+        <button v-else-if="imRows" class="btn primary" :disabled="imBusy || (imCount('add') + imCount('update')) === 0" @click="imApply">匯入 {{ imCount('add') + imCount('update') }} 列</button></div>
+    </div></div>
+
+    <div v-if="groupHelpOpen" class="modal help-modal" @click.self="groupHelpOpen=false"><div class="dlg wide help-dlg">
+      <h3>多幫管理使用說明</h3>
+      <p class="muted small">一個伺服器管多個幫與俱樂部，名冊、排表、結算各算各的。</p>
+      <div v-for="s in groupHelp" :key="s.h"><h4 class="grp-h">{{ s.h }}</h4><ul class="help-list"><li v-for="(t, i) in s.items" :key="i">{{ t }}</li></ul></div>
+      <div class="row"><button type="button" class="btn primary" @click="groupHelpOpen=false">關閉</button></div>
+    </div></div>
+
+    <div v-if="grpOpen && gdraft" class="modal" @click.self="grpOpen=false"><form class="dlg wide" @submit.prevent="saveGroups">
+      <div class="row between"><h3>幫別與俱樂部設定</h3><button type="button" class="btn sm help-btn" @click="openGroupHelp">多幫管理使用說明</button></div>
+      <p class="muted small">幫別與俱樂部各自獨立，一個人可以只在幫、只在俱樂部，或兩邊都在。名稱隨時可改，不影響成員歸屬。名冊上限用來提醒，不會擋你新增。</p>
+      <h4 class="grp-h">幫別<small class="muted"> （至少要留一個）</small></h4>
+      <div class="grp-line club grp-head"><span>名稱</span><span>名冊上限</span><span></span><span></span></div>
+      <div v-for="(g, i) in gdraft.guilds" :key="'g' + i" class="grp-line club">
+        <input v-model="g.name" maxlength="12" placeholder="例如：主幫" required>
+        <label class="gi"><small>名冊上限</small><input v-model.number="g.cap" type="number" min="1" max="1000" required></label>
+        <span class="gi-empty"></span>
+        <button type="button" class="btn danger ghost sm" :disabled="gdraft.guilds.length <= 1" :title="gdraft.guilds.length <= 1 ? '至少要留一個幫別' : ''" @click="grpRemove('guilds', i)">刪除</button>
+      </div>
+      <button type="button" class="btn sm" :disabled="gdraft.guilds.length >= 10" @click="grpAdd('guilds')">+ 新增一個幫</button>
+      <h4 class="grp-h">俱樂部</h4>
+      <div class="grp-line club grp-head"><span>名稱</span><span>名冊上限</span><span title="打勾：只在這個俱樂部的人也計福利、出席率與抽獎">計福利</span><span></span></div>
+      <div v-for="(c, i) in gdraft.clubs" :key="'c' + i" class="grp-line club">
+        <input v-model="c.name" maxlength="12" placeholder="例如：俱樂部1" required>
+        <label class="gi"><small>名冊上限</small><input v-model.number="c.cap" type="number" min="1" max="1000" required></label>
+        <label class="gi gi-check"><small>計福利</small><input v-model="c.welfare" type="checkbox" title="打勾：只在這個俱樂部的人也計福利、出席率與抽獎"></label>
+        <button type="button" class="btn danger ghost sm" @click="grpRemove('clubs', i)">刪除</button>
+      </div>
+      <button type="button" class="btn sm" :disabled="gdraft.clubs.length >= 10" @click="grpAdd('clubs')">+ 新增一個俱樂部</button>
+      <p class="muted small">「計福利」沒打勾的俱樂部，只在該俱樂部的人當作外援（不計福利）。同時有幫別的人一定計福利。</p>
+      <div class="row"><button type="button" class="btn" @click="grpOpen=false">取消</button><button class="btn primary" :disabled="grpBusy">儲存</button></div>
+    </form></div>
+  </section>
+  <!-- 新增成員:名冊與排表頁共用,放在頁面區塊外 -->
+  <div v-if="addMemberOpen" class="modal" @click.self="addMemberOpen=false"><form class="dlg" @submit.prevent="addMember">
+    <h3>新增成員</h3>
+    <label>名字<input v-model="nm.name" :required="!nm.trial" :placeholder="nm.trial ? '可以不填，會自動編成「試訓1」' : ''"></label>
+    <p v-if="!gOn && !nm.trial && !nm.source && guildFull" class="warn">⚠ 幫會成員已 {{ guildMembers.length }} 人，達到滿員 {{ GUILD_CAP }} 人上限。</p>
+    <p v-if="gOn && !nm.trial && !nm.ext && fullGroupsOf(nm.gid, nm.cid).length" class="warn">⚠ {{ fullGroupsOf(nm.gid, nm.cid).join('、') }} 已滿員。</p>
+    <label>職業<select v-model="nm.cls"><option v-if="nm.trial" value="">未定</option><option v-for="c in classes" :key="c">{{ c }}</option></select></label>
+    <label class="check"><input type="checkbox" v-model="nm.trial" @change="nmTrialToggle"> 試訓（來測試戰力的人，不屬於幫會或俱樂部，不計分）</label>
+    <template v-if="gOn && !nm.trial">
+      <label>幫別<select v-model="nm.gid" :disabled="nm.ext"><option value="">無</option><option v-for="g in groups.guilds" :key="g.id" :value="g.id">{{ g.name }}</option></select></label>
+      <label>俱樂部<select v-model="nm.cid" :disabled="nm.ext"><option value="">無</option><option v-for="c in groups.clubs" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
+      <label class="check"><input type="checkbox" v-model="nm.ext" @change="nmExtToggle"> 外援（不屬於任何幫別或俱樂部，不計福利）</label>
+      <p v-if="!nm.ext && !nm.gid && !nm.cid" class="warn">請選幫別或俱樂部；不屬於任何組別的人請勾「外援」。</p>
+    </template>
+    <label v-else-if="!gOn && !nm.trial">類別<select v-model="nm.source"><option value="">幫會成員</option><option value="俱樂部">俱樂部（不計福利）</option><option value="外援">外援（不計福利）</option></select></label>
+    <div class="row"><button type="button" class="btn" @click="addMemberOpen=false">取消</button><button class="btn primary" :disabled="gOn && !nm.trial && !nm.ext && !nm.gid && !nm.cid">{{ nmBoard ? '新增並選取' : '新增' }}</button></div>
+  </form></div>
+
+  <!-- ================= 未開通的進階功能:介紹與示範 ================= -->
+  <section v-if="tab==='locked' && lockedInfo" class="page locked-page">
+    <h2>{{ lockedInfo.name }} <span class="tag gold">{{ lockedId === 'battle' ? '測試中・需申請' : '進階功能' }}</span></h2>
+    <p class="lead">{{ lockedInfo.lead }}</p>
+    <div v-if="lockedId==='battle' && auth.role==='owner' && !auth.demo" class="demo-cta">
+      <button class="btn primary big" :disabled="mgBusy || !!btSent" @click="requestBattle">{{ btSent ? '已送出申請' : '申請測試戰報' }}</button>
+      <span class="muted">送出後站長會跟你聯絡，開通後會在「我的幫會」收到通知。</span>
+    </div>
+    <ul class="points"><li v-for="p in lockedInfo.points" :key="p">{{ p }}</li></ul>
+    <div v-if="lockedId==='draw'" class="demo-cta">
+      <button class="btn primary big" @click="demoDraw">▶ 看抽獎動畫示範</button>
+      <span class="muted">和正式抽獎一模一樣的直播舞台：名牌牆、聚光燈跳動、越跳越慢，揭曉得獎者。點一下畫面抽下一位。</span>
+    </div>
+    <div class="demo-box">
+      <div class="demo-tag">示範資料・僅供預覽，不是你幫會的資料</div>
+      <p class="muted">{{ lockedInfo.demo.note }}</p>
+      <table class="tbl demo">
+        <thead><tr><th v-for="c in lockedInfo.demo.head" :key="c">{{ c }}</th></tr></thead>
+        <tbody><tr v-for="(r, i) in lockedInfo.demo.rows" :key="i"><td v-for="(c, k) in r" :key="k">{{ c }}</td></tr></tbody>
+      </table>
+    </div>
+    <div class="cta">
+      <b>想使用「{{ lockedInfo.name }}」？</b>
+      <span>請聯絡平台管理員開通，也可以先申請<b class="dc">試用 7 天</b><br>DC : <b class="dc">starmewverse</b> ( ˶ˊᵕˋ˶ )</span>
+    </div>
+  </section>
+
+  <!-- ================= 權限(成員、邀請碼;只有幫主) ================= -->
+  <section v-if="tab==='access' && multi && auth.role==='owner'" class="page rules">
+    <h3>幫會設定</h3>
+    <div class="bar guild-bar">
+      <label class="check">幫會名稱 <input v-model="guildEdit" maxlength="20" @keyup.enter="saveGuild"></label>
+      <button class="btn" :disabled="!guildEdit.trim() || guildEdit.trim() === guild" @click="saveGuild">儲存名稱</button>
+    </div>
+    <div v-if="mgAsk" class="bar guild-bar">
+      <b>多幫管理</b><span class="muted">一個伺服器管多個幫與俱樂部時使用，目前未開啟。</span>
+      <button class="btn" :disabled="mgBusy || !!mgSent" @click="requestMultiGuild">{{ mgSent ? '已送出申請' : '申請開啟' }}</button>
+    </div>
+    <p v-if="!access" class="muted">讀取中…</p>
+    <div v-if="multi && auth.role==='owner' && access" class="access-box">
+      <h3>成員與邀請碼</h3>
+      <div v-for="m in access.members.filter(x => x.status==='pending')" :key="m.discord_id" class="onb-row warnrow">
+        <b>{{ m.username || m.discord_id }}</b><span class="tag warn">申請加入</span><span class="muted">{{ permText(m.perms) }}</span><span class="grow"></span>
+        <button class="btn primary sm" @click="approveMember(m)">同意</button><button class="btn danger ghost sm" @click="removeAccess(m)">拒絕</button>
+      </div>
+
+      <p class="muted">產生邀請碼時直接設定權限：無 = 看不到該頁、看 = 只能查看、改 = 可以修改。對方必須已在你的 Discord 伺服器內；含「改」的碼要你核准後才生效。</p>
+      <div class="perm-grid">
+        <div class="onb-row nb">
+          <select v-model="inv.preset" @change="applyPreset(inv, inv.preset)"><option v-for="p in access.presets" :key="p.id" :value="p.id">範本：{{ p.name }}</option></select>
+          <label class="check">可用 <input type="number" min="1" max="50" v-model="inv.uses" style="width:64px"> 次</label>
+          <label class="check"><input type="number" min="1" max="30" v-model="inv.days" style="width:64px"> 天內有效</label>
+          <span class="grow"></span><button class="btn primary" @click="newInvite">產生邀請碼</button>
+        </div>
+        <div class="pg-row"><span v-for="p in access.pages" :key="p.id" class="pg"><small>{{ p.name }}</small>
+          <span class="sg"><i :class="{on: inv.perms[p.id]===0, n: true}" @click="inv.perms[p.id]=0">無</i><i :class="{on: inv.perms[p.id]===1, v: true}" @click="inv.perms[p.id]=1">看</i><i :class="{on: inv.perms[p.id]===2, e: true}" @click="inv.perms[p.id]=2">改</i></span></span></div>
+      </div>
+      <div v-for="i in access.invites" :key="i.code" class="onb-row"><code>{{ i.code }}</code><span class="muted">{{ permText(i.perms) }}</span>
+        <span class="muted">剩 {{ i.uses_left }} 次・{{ i.expires_at.slice(0,10) }} 到期</span><span class="grow"></span>
+        <button class="btn sm" @click="copyText(i.code)">複製</button><button class="btn danger ghost sm" @click="delInvite(i.code)">作廢</button></div>
+
+      <h3 style="margin-top:12px">目前成員</h3>
+      <div v-for="m in access.members.filter(x => x.status==='active')" :key="m.discord_id" class="mem-card">
+        <div class="onb-row nb"><b>{{ m.username || m.discord_id }}</b><span class="tag">{{ m.role_name }}</span>
+          <span v-if="m.role!=='owner' && !m.in_server" class="tag red">已不在 Discord 伺服器</span><span class="grow"></span>
+          <template v-if="m.role!=='owner'"><button class="btn sm" @click="savePerms(m)">儲存權限</button><button class="btn danger ghost sm" @click="removeAccess(m)">移除</button></template>
+          <span v-else class="muted">全部可改</span></div>
+        <div v-if="m.role!=='owner'" class="pg-row"><span v-for="p in access.pages" :key="p.id" class="pg"><small>{{ p.name }}</small>
+          <span class="sg"><i :class="{on: m.perms[p.id]===0, n: true}" @click="m.perms[p.id]=0">無</i><i :class="{on: m.perms[p.id]===1, v: true}" @click="m.perms[p.id]=1">看</i><i :class="{on: m.perms[p.id]===2, e: true}" @click="m.perms[p.id]=2">改</i></span></span></div>
+        <div v-if="m.role!=='owner' && accGroups().length" class="scope-box"><span class="scope-t">可管理的組別（限定後只能改這些組別的成員與場次，不能用 Discord 同步、規則、陣容模板、抽獎）</span>
+          <label class="check"><input type="checkbox" :checked="!(accScope[m.discord_id]||[]).length" @change="accScope[m.discord_id] = []"> 不受限</label>
+          <label v-for="x in accGroups()" :key="x.id" class="check"><input type="checkbox" :checked="(accScope[m.discord_id]||[]).includes(x.id)" @change="scopeToggle(accScope[m.discord_id], x.id)"> {{ x.name }}</label>
+          <button class="btn sm" @click="saveScopes(m)">儲存範圍</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 規則 ================= -->
+  </main>
+  <div v-if="btPromo && !tour.on" class="modal" @click.self="btPromoLater"><div class="dlg bt-promo">
+      <h3>🌟 戰報開放申請</h3>
+      <p>戰報測試期開放，<b>到 {{ BT_FREE_UNTIL.slice(5).replace('-', '/') }} 免費</b>，需要的幫會請先申請。</p>
+      <ul class="help-list"><li>上傳戰後 CSV，自動分析每個人的表現</li><li>跟同一場、同職業的人比，看誰偏高偏低</li><li>排表時直接看到每個人的近況，重傷高、表現低都會提醒</li><li>個人歷史走勢與關注名單</li></ul>
+      <p class="muted small">送出後站長會跟你聯絡，開通後會在「我的幫會」收到通知。選「之後再說」，兩週後會再提醒一次。</p>
+      <div class="row"><button type="button" class="btn" @click="btPromoLater">之後再說</button><button type="button" class="btn primary" :disabled="mgBusy" @click="btPromoApply">申請測試戰報</button></div>
+    </div></div>
+  <site-foot></site-foot>
+
+  <!-- 助一臂之力 -->
+  <div v-if="supportTab==='sponsor'" class="modal" @click.self="supportTab=''"><div class="dlg sx-dlg">
+    <div class="sx-head"><h3>助一臂之力</h3><button class="sx-x" title="關閉" @click="supportTab=''">×</button></div>
+    <p class="sx-note">贊助將用於主機、網域與工具維護，金額由你決定<br>可以署名江湖名號、幫會名稱，或匿名支持 ( ˶ˊᵕˋ˶ )</p>
+    <template v-if="support.ecpay">
+      <div class="sx-field"><span>選擇金額</span>
+        <div class="sx-chips c3"><button type="button" v-for="a in [500,3000,10000,100000]" :key="a" class="sx-chip" :class="{on: sp.amount===a, 'sx-wide': a===100000}" @click="sp.amount=a">NT$ {{ a.toLocaleString() }}<template v-if="a===100000">　江湖許願・在下盡力而為</template></button></div>
+        <small v-if="sp.amount===100000" class="sx-hint">大俠有什麼想要的功能，說來聽聽，在下盡力而為</small>
+      </div>
+      <div class="sx-field"><span>顯示方式</span>
+        <div class="sx-chips c3"><button type="button" v-for="d in [['nickname','江湖名號'],['guild','幫會名稱'],['anon','匿名']]" :key="d[0]" class="sx-chip" :class="{on: sp.display===d[0]}" @click="sp.display=d[0]">{{ d[1] }}</button></div>
+        <input v-if="sp.display==='nickname'" class="sx-in" v-model="sp.nickname" maxlength="20" placeholder="你的江湖名號">
+        <input v-else-if="sp.display==='guild'" class="sx-in" v-model="sp.guildName" maxlength="20" placeholder="幫會名稱">
+        <label v-if="sp.display!=='anon'" class="sx-check"><input type="checkbox" v-model="sp.pub"> 願意列入感謝名單（只顯示署名）</label>
+        <small v-else class="sx-hint">匿名不會出現在感謝名單</small>
+      </div>
+      <input class="sx-in" v-model="sp.message" maxlength="200" :placeholder="sp.amount===100000 ? '想許的願（選填）' : '想說的話（選填）'">
+      <button class="btn primary sx-go" :disabled="sp.busy" @click="paySponsor">{{ sp.busy ? '前往綠界…' : '前往綠界付款' }}</button>
+      <p v-if="support.ecpay_stage" class="sx-hint">目前是測試環境，不會真的扣款</p>
+    </template>
+    <a v-else-if="support.sponsor_url" class="btn primary sx-go" :href="support.sponsor_url" target="_blank" rel="noopener noreferrer">前往贊助</a>
+    <p v-else class="sx-hint">收款方式待設定</p>
+  </div></div>
+
+  <!-- 在下有一計 -->
+  <div v-if="supportTab==='idea'" class="modal" @click.self="supportTab=''"><div class="dlg sx-dlg">
+    <div class="sx-head"><h3>在下有一計</h3><button class="sx-x" title="關閉" @click="supportTab=''">×</button></div>
+    <p class="sx-note">歡迎分享使用心得、遇到的問題，或想要的工具。</p>
+    <template v-if="multi">
+      <div class="sx-chips c4"><button type="button" v-for="k in ['建議','問題','想要的工具','其他']" :key="k" class="sx-chip" :class="{on: fb.kind===k}" @click="fb.kind=k">{{ k }}</button></div>
+      <textarea class="sx-ta" v-model="fb.body" maxlength="1000" placeholder="想到什麼就寫，不用客氣"></textarea><emoji-picker></emoji-picker>
+      <div class="sx-foot"><small>{{ fb.body.length }} / 1000</small><button class="btn primary" :disabled="fb.busy || fb.body.trim().length < 2" @click="sendFeedback">送出</button></div>
+      <p class="sx-hint">站長的回覆會出現在頁首的「✉ 站內訊息」</p>
+    </template>
+    <p class="sx-hint">也可以直接加站長 Discord:<b class="dc">{{ support.contact }}</b></p>
+  </div></div>
+
+  <!-- 公告更新 -->
+  <div v-if="annOpen" class="modal" @click.self="annOpen=false"><div class="dlg sx-dlg wide">
+    <div class="sx-head"><h3>公告更新</h3><button class="sx-x" title="關閉" @click="annOpen=false">×</button></div>
+    <div v-if="!annList.length" class="sx-empty">目前沒有公告。</div>
+    <div v-else class="ann-list">
+      <article v-for="a in annList" :key="a.id" class="ann-item" :class="{fresh: a.id > annSeen}">
+        <h4 class="ann-h" @click="annToggle(a)"><span class="ann-arrow">{{ annIsOpen(a) ? '▾' : '▸' }}</span>{{ a.title }}<span v-if="a.id > annSeen" class="tag gold">新</span><small class="muted ann-date">{{ annTime(a.created_at).slice(0,10) }}</small></h4>
+        <p v-if="annIsOpen(a)">{{ a.body }}</p>
+      </article>
+    </div>
+  </div></div>
+
+  <!-- 站內訊息 -->
+  <div v-if="inboxOpen" class="modal" @click.self="inboxOpen=false"><div class="dlg sx-dlg wide">
+    <div class="sx-head"><h3>站內訊息</h3><button class="sx-x" title="關閉" @click="inboxOpen=false">×</button></div>
+    <div v-if="!fbMine.length" class="sx-empty">還沒有訊息。<br>在「在下有一計」留言後，站長的回覆會出現在這裡。</div>
+    <div v-else class="sx-inbox">
+      <div v-for="f in fbMine" :key="f.id" class="sx-thread">
+        <div class="sx-thread-h"><span class="tag">{{ f.kind }}</span><span>{{ (f.created_at||'').slice(0,10) }}</span><span v-if="f.closed">・已結案</span></div>
+        <div class="sx-msg me">{{ f.body }}</div>
+        <div v-for="(m, i) in f.msgs" :key="i" class="sx-msg" :class="[m.who==='admin' ? 'admin' : 'me', {stk: stickerKey(m.body)}]"><small v-if="m.who==='admin'">站長</small><img v-if="stickerKey(m.body)" class="sx-stk" :src="'static/stickers/' + stickerKey(m.body) + '.png'" alt="貼圖"><template v-else>{{ m.body }}</template></div>
+        <small v-if="!f.msgs.length || f.msgs[f.msgs.length-1].who==='user'" class="muted">等站長回覆中…</small>
+        <div v-if="!f.closed && f.msgs.length" class="sx-reply"><input class="sx-in" v-model="mineMsg[f.id]" maxlength="1000" placeholder="接著說…" @keyup.enter="sendMine(f)"><emoji-picker @sticker="sendMine(f, '[貼圖:' + $event + ']')"></emoji-picker><button class="btn sm" :disabled="!(mineMsg[f.id]||'').trim()" @click="sendMine(f)">送出</button></div>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- 新增場次 -->
+  <div v-if="newOpen" class="modal" @click.self="newOpen=false"><form class="dlg" @submit.prevent="createEvent">
+    <h3>新增場次</h3>
+    <label>類型<select v-model="ne.type" @change="neSync(); neScopeDefault()"><option>約戰</option><option>幫戰</option><option>龍虎領地戰</option></select></label>
+    <div v-if="gOn" class="scope-box"><span class="scope-t">參與組別</span>
+      <label class="check"><input type="checkbox" :checked="!ne.scope.length" @change="ne.scope = []"> 全部</label>
+      <label v-for="x in [...groups.guilds, ...groups.clubs]" :key="x.id" class="check"><input type="checkbox" :checked="ne.scope.includes(x.id)" @change="scopeToggle(ne.scope, x.id)"> {{ x.name }}</label>
+      <small class="muted">只有這些組別的人會出現在候補名單；約戰預設全部。</small></div>
+    <label>日期<span class="date-pick"><span class="date-face">{{ fmtDate(ne.date) || '選擇日期' }}</span><input type="date" v-model="ne.date" required @change="neSync" @click="$event.target.showPicker && $event.target.showPicker()"></span></label>
+    <label>今天打幾場<select v-model.number="ne.games"><option :value="2">兩場</option><option :value="1">只打一場</option></select></label>
+    <label v-if="ne.games===2">名單<select v-model="ne.rosters"><option value="one">一份名單（一個場次，結算時分兩場記）</option><option value="two">兩份名單（建兩個場次）</option></select></label>
+    <div class="ne-match">
+      <b v-if="ne.games===2 && ne.rosters==='two'">第一場</b>
+      <label>時間<span class="time-pick"><select :value="tPart(ne.time, 0)" @change="ne.time = tSet(ne.time, 0, $event.target.value)" title="時"><option v-for="h in hourOpts(ne.time)" :key="h" :value="h">{{ hourLabel(h) }}</option></select><b>:</b><select :value="tPart(ne.time, 1)" @change="ne.time = tSet(ne.time, 1, $event.target.value)" title="分"><option v-for="m in minOpts(ne.time)" :key="m" :value="m">{{ m }}</option></select></span></label>
+      <label>名稱（對手等）<input v-model="ne.label" placeholder="例如：吉伊卡哇"></label></div>
+    <div v-if="ne.games===2 && ne.rosters==='two' && ne.type!=='約戰'" class="ne-match"><b>第二場</b>
+      <label>類型<select v-model="ne.type2"><option>幫戰</option><option>龍虎領地戰</option></select></label>
+      <label>時間<span class="time-pick"><select :value="tPart(ne.time2, 0)" @change="ne.time2 = tSet(ne.time2, 0, $event.target.value)" title="時"><option v-for="h in hourOpts(ne.time2)" :key="h" :value="h">{{ hourLabel(h) }}</option></select><b>:</b><select :value="tPart(ne.time2, 1)" @change="ne.time2 = tSet(ne.time2, 1, $event.target.value)" title="分"><option v-for="m in minOpts(ne.time2)" :key="m" :value="m">{{ m }}</option></select></span></label>
+      <label>名稱（對手等）<input v-model="ne.label2" placeholder="可以先空白"></label></div>
+    <p v-if="ne.games===2 && ne.rosters==='two' && ne.type==='約戰'" class="muted">第二場沿用同樣的時間與對手</p>
+    <label>複製排表<select v-model="ne.copy_from"><option :value="null">不複製，依陣容建立</option>
+      <option v-for="e in events" :key="e.id" :value="e.id">{{ fmtDate(e.date) }} {{ evName(e) }}{{ e.label ? ' ' + e.label : '' }}</option></select></label>
+    <label v-if="!ne.copy_from">套用陣容<select v-model="ne.template_id"><option :value="null">依類型預設（{{ defaultTplName(ne.type) }}）</option>
+      <option v-for="t in TL.templates" :key="t.id" :value="t.id">{{ t.name }}{{ tplMemN(t) ? `（預設 ${tplMemN(t)} 人）` : '' }}</option></select></label>
+    <p v-if="!ne.copy_from && tplMemN(neTpl)" class="muted small">這套陣容預設了 {{ tplMemN(neTpl) }} 個人，建立後直接排在排表上，可以再換（離幫的人略過）。</p>
+    <div class="row"><button type="button" class="btn" @click="newOpen=false">取消</button><button class="btn primary">新增</button></div>
+  </form></div>
+
+  <!-- 複製其他場次的排表 -->
+  <div v-if="copyOpen" class="modal" @click.self="copyOpen=false"><div class="dlg">
+    <h3>複製其他場次的排表</h3>
+    <p v-if="!copyList().length" class="muted">目前沒有已經排過人的其他場次可以複製。</p>
+    <template v-else>
+      <label>要複製哪一場<select v-model="copySrc">
+        <option v-for="e in copyList()" :key="e.id" :value="e.id">{{ fmtDate(e.date) }} {{ evName(e) }}{{ e.label ? ' ' + e.label : '' }}（已排 {{ e.placed }} 人）</option>
+      </select></label>
+      <p class="muted">會複製隊伍與位置排表。這一場請假的人會留在位置上並標紅框，請自己決定要不要換人。</p>
+      <p v-if="copyHasPeople()" class="warn">這一場目前已排 {{ copyHasPeople() }} 人，複製後會整個被取代。</p>
+    </template>
+    <div class="row"><button class="btn" @click="copyOpen=false">取消</button><button v-if="copyList().length" class="btn primary" :disabled="!copySrc" @click="doCopy">複製</button></div>
+  </div></div>
+
+  <!-- 錄屏討論串自動掃描 -->
+  <div v-if="vsOpen" class="modal" @click.self="vsOpen=false"><div class="dlg xwide">
+    <h3>自動掃描錄屏討論串</h3>
+    <section class="ds-scan">
+      <p class="muted">機器人讀「錄屏頻道」最近的討論串，依標題的日期與類型對到場次，把每個人的錄屏帶進去。</p>
+      <div class="ds-steps">
+        <div><i>1</i><b>每場開討論串</b><small>標題要有日期和類型</small></div>
+        <div><i>2</i><b>成員貼網址</b><small>在串裡貼影片網址或直接傳影片</small></div>
+        <div><i>3</i><b>按掃描</b><small>填頻道 ID，自動帶入</small></div>
+      </div>
+      <div class="ds-fmt">標題範例：<span class="chip">11/14 （六） 幫戰（龍虎戰）</span><span class="chip">11/10 （二） 約戰 吉伊卡哇</span></div>
+      <details class="ds-help">
+        <summary>更多說明</summary>
+        <div class="ds-help-body">
+          <ul>
+            <li>標題有「幫戰」對到幫戰、有「龍虎」對到龍虎領地戰，其他當約戰。這一天的場次要先建好。</li>
+            <li>標題和場次名稱不一樣、或同一天有好幾場時，會列出來讓你選對到哪一場（會先建議同一天的場次），選一次就記住。</li>
+            <li>成員貼影片網址、或直接上傳影片檔都算，並用他的 Discord 帳號辨認是誰。只記錄「這場名單內」的人；準時 = 場次當週週日 24:00 前。</li>
+            <li>對不上名冊的人會列出來，選一次就永久記住。</li>
+            <li>機器人要進得了錄屏頻道（私人頻道要到頻道權限把機器人加進去），並有「檢視頻道」「讀取訊息歷史記錄」與 Message Content 權限。</li>
+          </ul>
+        </div>
+      </details>
+      <div class="ds-chan">
+        <label>錄屏頻道<input v-model="vsChannel" placeholder="頻道 ID（討論串所在的頻道，論壇或文字頻道都可以）" inputmode="numeric"></label>
+        <label>第二個錄屏頻道（選填）<input v-model="vsChannel2" placeholder="約戰與幫戰的討論串分在不同頻道才需要" inputmode="numeric"></label>
+      </div>
+      <div class="row">
+        <button class="btn" :disabled="vsBusy" @click="vsSave">儲存頻道</button>
+        <button class="btn primary" :disabled="vsBusy || (!vsChannel.trim() && !vsChannel2.trim())" @click="vsRun">{{ vsBusy ? '掃描中…' : '掃描錄屏討論串' }}</button>
+      </div>
+      <p v-if="vsBusy" class="muted small">正在讀取討論串…討論串多或訊息多時可能要幾秒，請稍候。</p>
+      <template v-if="vsScan">
+        <p class="ds-sum">已讀 {{ vsScan.threads }} 個討論串：更新 {{ vsScan.events }} 場，共 {{ vsScan.people }} 人次的錄屏。<span v-if="!vsScan.threads && !vsScan.errors.length" class="warn"> 沒有找到可以對到場次的討論串。</span></p>
+        <p v-for="t in vsScan.errors" :key="t" class="warn">⚠ {{ t }}</p>
+        <p v-for="t in vsScan.skipped" :key="t" class="warn small">略過：{{ t }}</p>
+        <div v-if="(vsScan.thread_list || []).length" class="ds-unbound vs-thr">
+          <p v-if="vsScan.pending" class="warn">有 {{ vsScan.pending }} 個討論串對不上場次（標題和場次名稱不一樣，或同一天有好幾場），這次還沒帶入。選好對應的場次後按「確認」，之後永久記住：</p>
+          <p v-else class="muted small">討論串都已對到場次。對錯了可以按「全部顯示」改。</p>
+          <div v-for="t in vsThrShown()" :key="t.id" class="onb-row">
+            <b>{{ t.name }}</b>
+            <small v-if="t.status==='confirm'" class="warn">{{ t.reason }}{{ t.event_id ? '，建議同一天的場次' : '' }}</small>
+            <small v-else class="muted">{{ {auto: '自動對到', saved: '已確認', ignored: '不同步'}[t.status] }}</small>
+            <span class="grow"></span>
+            <select v-model="vsThr[t.id]" :class="{warn: t.status==='confirm' && vsThr[t.id]===''}">
+              <option value="">請選擇場次</option>
+              <option v-for="o in vsScan.options" :key="o.id" :value="o.id">{{ vsOptName(o) }}</option>
+              <option :value="0">這個討論串不同步</option>
+            </select>
+          </div>
+          <div class="row">
+            <button class="btn ghost sm" @click="vsThrAll = !vsThrAll">{{ vsThrAll ? '只看待確認' : `全部顯示（${vsScan.thread_list.length} 個討論串）` }}</button>
+            <span class="grow"></span>
+            <button class="btn primary" :disabled="vsBusy || !vsThrChanged().length" @click="vsThrSave">確認（{{ vsThrChanged().length }} 個）並重新掃描</button>
+          </div>
+        </div>
+        <p v-if="vsScan.not_listed" class="muted small">有 {{ vsScan.not_listed }} 位發訊者不在該場名單內，已略過。</p>
+        <p v-if="vsScan.auto_named.length" class="muted small">依名字自動對應：{{ vsScan.auto_named.join('、') }}（對錯了請到該場結算頁修改）</p>
+        <div v-if="vsScan.unbound.length" class="ds-unbound">
+          <p class="warn">有 {{ vsScan.unbound.length }} 位發訊者對不上名冊，這次還沒記錄。選好對應的成員後按「確認對應」，之後永久記住：</p>
+          <div v-for="u in vsUnboundShown()" :key="u.key" class="onb-row">
+            <b>{{ u.name }}</b><small v-if="!u.author_id" class="muted">（機器人登記的名字）</small>
+            <span class="grow"></span>
+            <select v-model="vsLinks[u.key]" :class="{warn: !vsLinks[u.key]}">
+              <option value="">請選擇對應的成員</option>
+              <optgroup v-if="u.suggestions.length" label="可能是">
+                <option v-for="x in u.suggestions" :key="'s'+x.id" :value="x.id">{{ x.name }}</option>
+              </optgroup>
+              <optgroup label="全部成員">
+                <option v-for="m in dsMembers" :key="m.id" :value="m.id">{{ m.name }}({{ m.cls }})</option>
+              </optgroup>
+            </select>
+          </div>
+          <div v-if="vsScan.unbound.length > 8" class="row">
+            <button class="btn ghost sm" @click="vsAll = !vsAll">{{ vsAll ? '收合' : `還有 ${vsScan.unbound.length - 8} 位，全部展開` }}</button>
+          </div>
+          <div class="row"><button class="btn primary" :disabled="vsBusy || !Object.values(vsLinks).some(x => x)" @click="vsBind">確認對應並重新掃描</button></div>
+        </div>
+      </template>
+    </section>
+    <div class="row"><button class="btn" @click="vsOpen=false">關閉</button></div>
+  </div></div>
+
+  <!-- Discord 投票同步 -->
+  <div v-if="dsOpen" class="modal" @click.self="dsOpen=false"><div class="dlg xwide">
+    <h3>從 Discord 投票同步請假</h3>
+    <p v-if="!dsConfigured" class="warn">伺服器尚未設定機器人 token（環境變數 DISCORD_BOT_TOKEN），目前無法讀取投票。</p>
+
+    <section class="ds-scan">
+      <h4>自動掃描請假頻道</h4>
+      <details class="ds-guide" :open="dsGuide" @toggle="dsGuide = $event.target.open">
+        <summary>使用說明（第一次用請展開：邀請機器人、發投票、選項寫法）</summary>
+    <p v-if="auth.bot_invite && !auth.demo" class="bot-tip">第一步：要先把機器人加進你的 Discord 伺服器。<a :href="auth.bot_invite" target="_blank" rel="noopener noreferrer">邀請機器人 ▸</a>（需要該伺服器的「管理伺服器」權限，機器人只讀取、不會發言）<br>第二步：加進伺服器後，還要確認機器人進得了你的請假頻道才讀得到；如果是私人頻道，請到頻道設定 → 權限，把機器人加進去，並開啟「檢視頻道」與「讀取訊息歷史記錄」</p>
+      <p class="muted">機器人讀頻道裡的投票，自動建好場次、帶入請假的人。</p>
+      <div class="ds-steps">
+        <div><i>1</i><b>發投票</b><small>在請假頻道用 Discord 投票</small></div>
+        <div><i>2</i><b>按掃描</b><small>填頻道 ID，按下方按鈕</small></div>
+        <div><i>3</i><b>自動帶入</b><small>場次與請假名單都建好</small></div>
+      </div>
+      <div class="ds-visual">
+        <div class="mock-poll">
+          <div class="mp-title">約戰請假</div>
+          <div class="mp-opt on"><span>11月3。錦月。9點40</span><b>4 票</b></div>
+          <div class="mp-opt"><span>11月4。兩安。9點30</span><b>0 票</b></div>
+          <div class="mp-opt"><span>11月5。魔教。9點30</span><b>0 票</b></div>
+          <div class="mp-tip"><i>A</i>每個選項 = 一場對戰</div>
+          <div class="mp-tip"><i>B</i>只有「要請假」的人才投票</div>
+        </div>
+        <div class="ds-arrow" aria-hidden="true">➜</div>
+        <div class="mock-events">
+          <div class="me"><b>11/3 約戰</b><span>21:40・錦月</span><em>請假 4 人</em></div>
+          <div class="me"><b>11/4 約戰</b><span>21:30・兩安</span><em>請假 0 人</em></div>
+          <div class="me"><b>11/5 約戰</b><span>21:30・魔教</span><em>請假 0 人</em></div>
+        </div>
+      </div>
+      <div class="ds-fmt">選項寫法：<span class="chip">日期</span>。<span class="chip">對手</span>。<span class="chip">時間</span><small>例：11月3。錦月。9點40</small></div>
+      <div class="row ds-try">
+        <input v-model="dsTry" maxlength="100" placeholder="貼一個選項，看系統怎麼讀" @input="dsTryRun">
+      </div>
+      <p v-if="dsTryRes" class="ds-try-res" :class="{warn: !dsTryRes.date}">{{ dsTryText() }}</p>
+      <details class="ds-help">
+        <summary>更多說明（幫戰、機器人設定）</summary>
+        <div class="ds-help-body">
+          <ul>
+            <li>日期：「11月3」「11/3」都可以。時間：「9點40」「21:40」都可以，9 點會當成晚上。對手可省略。</li>
+            <li>沒投票 = 出席。也可以一場一則投票，日期時間寫在標題，選項只放「請假」。</li>
+            <li>幫戰：投票放在幫戰頻道，固定週六，可不寫日期；有「龍虎」會建成龍虎領地戰。</li>
+            <li>第一次：請幫主用上面的連結把機器人加進伺服器，並確認機器人進得了請假頻道（私人頻道要把機器人加進頻道權限），且有「檢視頻道」「讀取訊息歷史記錄」。頻道 ID：開發者模式 → 右鍵頻道 → 複製頻道 ID。</li>
+            <li>投票者的暱稱第一次可能對不上名冊，選一次就永久記住。</li>
+          </ul>
+        </div>
+      </details>
+      </details>
+      <div class="ds-chan">
+        <label>約戰請假頻道<input v-model="dsChannel" placeholder="頻道 ID（在頻道上按右鍵 → 複製頻道 ID）" inputmode="numeric"></label>
+        <label>幫戰請假頻道<input v-model="dsChannelBz" placeholder="頻道 ID（選填，約戰與幫戰分開頻道才需要）" inputmode="numeric"></label>
+      </div>
+      <div class="row">
+        <button class="btn" :disabled="dsScanBusy" @click="dsSaveChannel">儲存頻道</button>
+        <button class="btn primary" :disabled="dsScanBusy || (!dsChannel.trim() && !dsChannelBz.trim())" @click="dsScanRun">{{ dsScanBusy ? '搜尋中…' : '同步這一場的請假' }}</button>
+      </div>
+      <div v-if="dsScanAsk" class="modal" style="z-index:60" @click.self="dsScanAsk=false"><div class="dlg wide">
+        <h3>要同步哪一個投票？</h3>
+        <p class="muted small">請勾選要同步的投票選項，只會更新目前這一場，不會新增場次</p>
+        <label v-for="x in dsScanPrev.preview" :key="x.message_id + ':' + x.answer_id" class="check">
+          <input type="checkbox" v-model="dsScanPick[x.message_id + ':' + x.answer_id]">
+          <span><b>{{ x.question }}</b> → 選項「{{ x.text }}」</span>
+        </label>
+        <p v-for="t in dsScanPrev.notes" :key="t" class="muted small">ℹ {{ t }}</p>
+        <div class="row"><button class="btn" @click="dsScanAsk=false">取消</button><button class="btn primary" :disabled="dsScanBusy" @click="dsScanConfirm">確認，同步這一場</button></div>
+      </div></div>
+      <template v-if="dsScan">
+        <p class="ds-sum">已讀 {{ dsScan.polls }} 則投票，這一場共 {{ dsScan.leaves }} 人請假<span v-if="!dsScan.polls" class="warn"> 這個頻道最近沒有找到投票。</span></p>
+        <p v-if="dsScan.past" class="muted small">已略過 {{ dsScan.past }} 個前天以前的選項（過去的場次不再更新；昨天的仍會處理）。</p>
+        <p v-for="t in dsScan.errors" :key="t" class="warn">⚠ {{ t }}</p>
+        <p v-for="t in dsScan.notes" :key="t" class="muted small">ℹ {{ t }}</p>
+        <p v-for="t in dsScan.skipped" :key="t" class="warn small">略過：{{ t }}</p>
+        <div v-if="dsScan.unbound.length" class="ds-unbound">
+          <p class="warn">有 {{ dsScan.unbound.length }} 位投票者對不上名冊，他們這次還沒被標為請假。選好對應的成員後按「確認對應」，之後永久記住：</p>
+          <div v-for="v in dsUnboundShown()" :key="v.id" class="onb-row">
+            <b>{{ v.name }}</b><small v-if="v.account_name" class="muted">（帳號：{{ v.account_name }}）</small><small v-if="v.auto_member_id && dsScanLinks[v.id]==v.auto_member_id" class="auto">自動配對</small>
+            <span class="grow"></span>
+            <select v-model="dsScanLinks[v.id]" :class="{warn: !dsScanLinks[v.id]}">
+              <option value="">請選擇對應的成員</option>
+              <optgroup v-if="v.suggestions.length" label="可能是">
+                <option v-for="x in v.suggestions" :key="'s'+x.id" :value="x.id">{{ x.name }}</option>
+              </optgroup>
+              <optgroup label="全部成員">
+                <option v-for="m in dsMembers" :key="m.id" :value="m.id">{{ m.name }}({{ m.cls }})</option>
+              </optgroup>
+            </select>
+          </div>
+          <div v-if="dsScan.unbound.length > 8" class="row">
+            <button class="btn ghost sm" @click="dsUnboundAll = !dsUnboundAll">{{ dsUnboundAll ? '收合' : `還有 ${dsScan.unbound.length - 8} 位，全部展開` }}</button>
+          </div>
+          <div class="row"><button class="btn primary" :disabled="dsScanBusy || !Object.values(dsScanLinks).some(x => x)" @click="dsScanBind">確認對應並重新掃描</button></div>
+        </div>
+      </template>
+    </section>
+
+    <h4>或貼上單一投票連結</h4>
+    <div class="row ds-link">
+      <input v-model="dsLink" placeholder="貼上投票訊息連結（在投票上按右鍵 → 複製訊息連結）" @keyup.enter="dsLoad">
+      <button class="btn primary" :disabled="!dsLink || dsBusy" @click="dsLoad">{{ dsBusy ? '讀取中…' : (dsPoll ? '重新讀取' : '讀取投票') }}</button>
+    </div>
+    <template v-if="dsPoll">
+      <p class="muted">投票：{{ dsPoll.question }}<span v-if="dsPoll.finalized">（已結束）</span>。每個選項請選擇要套用到哪一場，只有投票的人會標為請假。</p>
+      <div v-for="a in dsPoll.answers" :key="a.answer_id" class="ds-ans" :class="{off: !dsPick[a.answer_id].on}">
+        <label class="check"><input type="checkbox" v-model="dsPick[a.answer_id].on"><b>{{ a.text }}</b><small class="muted">{{ a.voters.length }} 人{{ a.attend ? '（出席選項，不是請假，已取消勾選）' : '請假' }}</small></label>
+        <div class="ds-target" v-if="dsPick[a.answer_id].on">
+          <span class="muted">套用到</span>
+          <select v-model="dsPick[a.answer_id].target">
+            <option v-for="e in events" :key="e.id" :value="e.id">{{ fmtDate(e.date) }} {{ evName(e) }} {{ e.label }}{{ e.id===curId ? '（目前這場）' : '' }}</option>
+            <option value="new">+ 新增場次</option>
+          </select>
+        </div>
+        <p v-if="dsDateWarn(a)" class="warn small">投票日期是 {{ a.parsed.date }}，和選的場次日期不同，請確認選對場次。</p>
+        <div class="ds-fields" v-if="dsPick[a.answer_id].on && dsPick[a.answer_id].target==='new'">
+          <input type="date" v-model="dsPick[a.answer_id].date">
+          <span class="time-pick"><select :value="tPart(dsPick[a.answer_id].time, 0)" @change="dsPick[a.answer_id].time = tSet(dsPick[a.answer_id].time, 0, $event.target.value)" title="時"><option v-for="h in hourOpts(dsPick[a.answer_id].time)" :key="h" :value="h">{{ hourLabel(h) }}</option></select><b>:</b><select :value="tPart(dsPick[a.answer_id].time, 1)" @change="dsPick[a.answer_id].time = tSet(dsPick[a.answer_id].time, 1, $event.target.value)" title="分"><option v-for="m in minOpts(dsPick[a.answer_id].time)" :key="m" :value="m">{{ m }}</option></select></span>
+          <input v-model="dsPick[a.answer_id].label" placeholder="對手">
+          <select v-model="dsPick[a.answer_id].type"><option>約戰</option><option>幫戰</option></select>
+          <select v-model.number="dsPick[a.answer_id].games" title="這天打幾場"><option :value="1">打一場</option><option :value="2">打兩場</option></select>
+          <select v-if="dsPick[a.answer_id].games===2" v-model="dsPick[a.answer_id].rosters" title="兩場用同一份名單，還是各排一份"><option value="one">一份名單（一個場次，結算分兩場記）</option><option value="two">兩份名單（建兩個場次）</option></select>
+        </div>
+        <p v-if="dsPick[a.answer_id].on && dsPick[a.answer_id].target!=='new'" class="muted small">只會更新這場的請假名單，不會改場次的日期和對手；原本的請假名單會被取代。</p>
+        <div class="ds-voters" v-if="dsPick[a.answer_id].on">
+          <div v-for="v in a.voters" :key="v.id" class="ds-voter">
+            <span class="vname" :title="v.account_name ? '帳號：' + v.account_name : ''">{{ v.name }}</span>
+            <span v-if="v.member_id" class="ok">→ {{ v.member_name }}</span>
+            <template v-else>
+              <small v-if="v.auto_member_id && dsLinks[v.id]==v.auto_member_id" class="auto">自動配對</small>
+              <select v-model="dsLinks[v.id]" :class="{warn: !dsLinks[v.id]}">
+                <option value="">請選擇對應的成員</option>
+                <optgroup v-if="v.suggestions.length" label="可能是">
+                  <option v-for="x in v.suggestions" :key="'s'+x.id" :value="x.id">{{ x.name }}</option>
+                </optgroup>
+                <optgroup label="全部成員">
+                  <option v-for="m in dsMembers" :key="m.id" :value="m.id">{{ m.name }}({{ m.cls }})</option>
+                </optgroup>
+              </select>
+            </template>
+          </div>
+        </div>
+      </div>
+      <p v-if="dsUnmatched" class="warn">還有 {{ dsUnmatched }} 位投票者沒選對應成員，這次不會被標為請假（下次選好再同步即可）。</p>
+    </template>
+    <div class="row"><button class="btn" @click="dsOpen=false">關閉</button><button v-if="dsPoll" class="btn primary" :disabled="dsBusy" @click="dsApply">套用同步</button></div>
+  </div></div>
+
+  <!-- 錄屏收集 -->
+  <div v-if="vOpen && settleEv" class="modal" @click.self="vOpen=false"><div class="dlg xwide">
+    <h3>{{ vMode === 'bot' ? '從 Discord 討論串同步錄屏' : '貼上討論串內容' }}</h3>
+    <template v-if="vMode === 'bot'">
+      <p v-if="auth.bot_invite && !auth.demo" class="bot-tip">第一步：要先把機器人加進你的 Discord 伺服器。<a :href="auth.bot_invite" target="_blank" rel="noopener noreferrer">邀請機器人 ▸</a>（機器人只讀取、不會發言）<br>第二步：加進伺服器後，還要確認機器人進得了你的錄屏頻道才讀得到；如果是私人頻道，請到頻道設定 → 權限，把機器人加進去，並開啟「檢視頻道」與「讀取訊息歷史記錄」</p>
+      <p v-if="!dsConfigured" class="warn">伺服器尚未設定機器人 token（環境變數 DISCORD_BOT_TOKEN），目前無法讀取討論串；可以改用「貼上討論串內容」。</p>
+      <div class="row ds-link">
+        <input v-model="vThread" placeholder="貼上這場討論串的連結（在討論串上按右鍵 → 複製連結）" @keyup.enter="vRun">
+        <button class="btn primary" :disabled="!vThread || vBusy" @click="vRun">{{ vBusy ? '讀取中…' : (vPrev ? '重新讀取' : '讀取討論串') }}</button>
+      </div>
+    </template>
+    <template v-else>
+      <p class="muted">在 Discord 討論串裡選取訊息整段複製，貼到這裡。系統會讀出誰上傳了、什麼時候（看得懂機器人的「✅ 名字 已上傳」登記訊息）。</p>
+      <textarea v-model="vText" rows="8" class="paste" placeholder="名字 2026/11/6 下午 09:25&#10;https://…"></textarea>
+      <div class="row"><button class="btn primary" :disabled="!vText.trim() || vBusy" @click="vRun">解析</button></div>
+    </template>
+    <template v-if="vPrev">
+      <p class="muted">截止時間 {{ vPrev.deadline.replace('T', ' ') }}。找到 {{ vPrev.entries.length }} 筆上傳紀錄，帶入後會標記「已交錄屏」和準時與否。</p>
+      <table class="tbl" v-if="vPrev.entries.length">
+        <thead><tr><th>Discord 名字</th><th>對應成員</th><th>團隊/職業</th><th v-if="showVideoLinks">網址</th><th>送出時間</th><th>準時</th></tr></thead>
+        <tbody>
+          <tr v-for="e in vPrev.entries" :key="vKey(e)" :class="{leave: vPick[vKey(e)] && !vInEvent(e)}">
+            <td>{{ e.author }}</td>
+            <td>
+              <span v-if="e.member_id" class="ok">{{ e.member_name }}</span>
+              <select v-else v-model="vPick[vKey(e)]" :class="{warn: !vPick[vKey(e)]}">
+                <option value="">請選擇對應的成員</option>
+                <optgroup v-if="e.suggestions.length" label="可能是"><option v-for="x in e.suggestions" :key="'s'+x.id" :value="x.id">{{ x.name }}</option></optgroup>
+                <optgroup label="全部成員"><option v-for="m in guildMembers" :key="m.id" :value="m.id">{{ m.name }}({{ m.cls }})</option></optgroup>
+              </select>
+              <small v-if="vPick[vKey(e)] && !vInEvent(e)" class="warn">不在這場名單</small>
+            </td>
+            <td class="muted">{{ [e.team, e.cls].filter(Boolean).join(' / ') }}</td>
+            <td v-if="showVideoLinks" class="vids"><span v-if="!e.urls.length" class="muted">機器人登記</span><a v-for="(u, i) in e.urls" :key="i" :href="safeUrl(u)" target="_blank" rel="noopener" :title="u">影片{{ i + 1 }}</a></td>
+            <td>{{ e.at ? e.at.slice(5, 16).replace('T', ' ') : '（無時間）' }}</td>
+            <td>{{ e.on_time ? '準時' : '逾期' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </template>
+    <div class="row"><button class="btn" @click="vOpen=false">關閉</button><button v-if="vPrev && vPrev.entries.length" class="btn primary" :disabled="!vTodo()" @click="vApply">帶入 {{ vTodo() }} 人</button></div>
+  </div></div>
+
+  <!-- 請假名單 -->
+  <div v-if="clsOrd" class="modal" @click.self="clsOrd=null"><form class="dlg" @submit.prevent="saveClsOrder">
+    <h3>職業順序</h3>
+    <p class="muted small">拖拉或按 ▲▼ 調整。名冊、排表的候補名單、匯出圖的候補與請假名單，都照這個順序排（同職業再照加入順序）。</p>
+    <div class="cls-ord">
+      <div v-for="(c, i) in clsOrd" :key="c" class="cls-ord-row" :class="{dragging: clsDrag===c}" draggable="true"
+           @dragstart="clsDrag=c; $event.dataTransfer.effectAllowed='move'" @dragover.prevent="clsOver(i)" @drop.prevent="clsDrag=null" @dragend="clsDrag=null">
+        <span class="grip" title="拖拉調整順序">⋮⋮</span><i class="dot" :style="{background: CLS[c]}"></i><b>{{ i + 1 }}. {{ c }}</b><span class="grow"></span>
+        <button type="button" class="btn sm" :disabled="i===0" title="往上" @click="clsMove(i, -1)">▲</button>
+        <button type="button" class="btn sm" :disabled="i===clsOrd.length-1" title="往下" @click="clsMove(i, 1)">▼</button>
+      </div>
+    </div>
+    <div class="row"><button type="button" class="btn ghost" @click="clsOrd=[...CLASS_DEFAULT]">恢復預設</button><span class="grow"></span><button type="button" class="btn" @click="clsOrd=null">取消</button><button class="btn primary" :disabled="clsBusy">儲存</button></div>
+  </form></div>
+  <div v-if="saveTpl && ev && TL" class="modal" @click.self="saveTpl=null"><form class="dlg" @submit.prevent="saveAsTemplate">
+    <h3>存成陣容</h3>
+    <p class="muted small">把這場的隊伍配置、每格的預設職業（沒設的用排在那裡的人的職業）、備註、技能、絕技存成一套陣容。之後新增場次選它就好，不用再到陣容頁設定。</p>
+    <label>存到<select v-model="saveTpl.target"><option value="new">新增一套陣容</option><option v-for="t in TL.templates" :key="t.id" :value="t.id">覆蓋「{{ t.name }}」</option></select></label>
+    <label v-if="saveTpl.target==='new'">陣容名稱<input v-model="saveTpl.name" maxlength="20" placeholder="例如：幫戰首發" required></label>
+    <label class="check"><input type="checkbox" v-model="saveTpl.members"> 連同人員一起存（新增場次時直接排上去，之後可以換）</label>
+    <label>設成預設<select v-model="saveTpl.def"><option value="">不改預設</option><option value="約戰">設成約戰預設</option><option value="幫戰">設成幫戰預設</option></select></label>
+    <div class="row"><button type="button" class="btn" @click="saveTpl=null">取消</button><button class="btn primary" :disabled="saveTplBusy">儲存</button></div>
+  </form></div>
+  <div v-if="evEdit && ev" class="modal" @click.self="evEdit=null"><form class="dlg" @submit.prevent="saveEvEdit">
+    <h3>編輯場次</h3>
+    <label>名稱（對手等）<input v-model.trim="evEdit.label" maxlength="60" placeholder="例如：吉伊卡哇"></label>
+    <label>日期<input type="date" v-model="evEdit.date" required></label>
+    <label>時間<span class="time-pick"><select :value="tPart(evEdit.time, 0)" @change="evEdit.time = tSet(evEdit.time, 0, $event.target.value)" title="時"><option v-for="h in hourOpts(evEdit.time)" :key="h" :value="h">{{ hourLabel(h) }}</option></select><b>:</b><select :value="tPart(evEdit.time, 1)" @change="evEdit.time = tSet(evEdit.time, 1, $event.target.value)" title="分"><option v-for="m in minOpts(evEdit.time)" :key="m" :value="m">{{ m }}</option></select></span></label>
+    <label>這場打幾場<select v-model.number="evEdit.games"><option :value="1">一場</option><option :value="2">兩場（同一份名單，結算分兩場記）</option></select></label>
+    <p v-if="evEdit.games===2 && ev.games!==2" class="muted small">改成兩場後，月結會多算一場；第二場的出席狀態預設跟第一場一樣，結算頁可以分開改。</p>
+    <p v-if="evEdit.games===1 && ev.games===2" class="warn small">改回一場後，月結少算一場<template v-if="ev.attendance2 && Object.keys(ev.attendance2).length">，結算頁「第二場」已記的狀態會清掉</template>。</p>
+    <p v-if="ev.settled && evEdit.games!==(ev.games===2 ? 2 : 1)" class="warn small">這場已經結算過，改場數會影響月結分數；如果這個月已鎖定抽獎名單，改完要重新鎖定。</p>
+    <p class="muted small">兩份名單（兩場排不同的人）請另外新增一個場次。</p>
+    <div class="row"><button type="button" class="btn" @click="evEdit=null">取消</button><button class="btn primary" :disabled="evEditBusy">儲存</button></div>
+  </form></div>
+  <div v-if="scopeOpen && ev" class="modal" @click.self="scopeOpen=false"><form class="dlg" @submit.prevent="saveScope">
+    <h3>這場的參與組別</h3>
+    <div class="scope-box">
+      <label class="check"><input type="checkbox" :checked="!scopeDraft.length" @change="scopeDraft = []"> 全部</label>
+      <label v-for="x in [...groups.guilds, ...groups.clubs]" :key="x.id" class="check"><input type="checkbox" :checked="scopeDraft.includes(x.id)" @change="scopeToggle(scopeDraft, x.id)"> {{ x.name }}</label>
+    </div>
+    <p class="muted small">只有這些組別的人會出現在候補名單與請假名單。已排進去的人就算不在範圍內，仍會照常計分。</p>
+    <div class="row"><button type="button" class="btn" @click="scopeOpen=false">取消</button><button class="btn primary">儲存</button></div>
+  </form></div>
+
+  <div v-if="poolSet" class="modal" @click.self="poolSet=null"><form class="dlg" @submit.prevent="savePoolPrefs">
+    <h3>候補名單設定</h3>
+    <p class="muted small">「預設勾選」是每次打開排表時自動勾好的；「顯示」取消就不出現這個選項（照預設值固定套用）。全幫會幹部共用。</p>
+    <table class="pool-set-tb">
+      <thead><tr><th>選項</th><th>預設勾選</th><th>顯示</th></tr></thead>
+      <tbody><tr v-for="o in poolOptList" :key="o.k">
+        <td>{{ o.name }}</td>
+        <td><input type="checkbox" v-model="poolSet.on[o.k]"></td>
+        <td><input type="checkbox" :checked="!poolSet.hide.includes(o.k)" @change="scopeToggle(poolSet.hide, o.k)"></td>
+      </tr></tbody>
+    </table>
+    <div class="row"><button type="button" class="btn" @click="poolSet=null">取消</button><button class="btn primary" :disabled="poolSetBusy">儲存</button></div>
+  </form></div>
+
+  <div v-if="leaveModal && ev" class="modal" @click.self="closeLeave"><div class="dlg wide">
+    <h3>請假名單</h3>
+    <p class="muted">勾選這場請假的人。之後 Discord 投票會自動帶入這裡。</p>
+    <input v-model="lq" placeholder="搜尋名字">
+    <div class="leave-list">
+      <label v-for="m in leavePool" :key="m.id" class="check"><input type="checkbox" :value="m.id" v-model="leaveDraft"><i class="dot" :style="{background: CLS[m.cls]}"></i>{{ m.name }}<small class="muted">{{ m.cls }}</small></label>
+    </div>
+    <div class="row"><button class="btn" @click="closeLeave">取消</button><button class="btn primary" @click="saveLeaves">儲存（{{ leaveDraft.length }} 人）</button></div>
+  </div></div>
+
+  <!-- 一鍵建議排表 -->
+  <div v-if="autoOpen && ev" class="modal" @click.self="autoOpen=false"><div class="dlg wide">
+    <h3>一鍵建議排表</h3>
+    <p class="muted">只填空位，不動已排的人，請假的人會跳過。先預覽，可取消勾選不要的位置。</p>
+    <div class="auto-mode">
+      <label class="check"><input type="radio" :checked="autoMode==='fair'" @change="setAutoMode('fair')"> 公平輪替<small class="muted">（本月上場少的先排）</small></label>
+      <label class="check"><input type="radio" :checked="autoMode==='power'" @change="setAutoMode('power')"> 實力優先<small class="muted">（主力 → 一般 → 候補；候補只在人不夠時補位）</small></label>
+    </div>
+    <p v-if="!autoPlan.picks.length" class="muted">沒有可以補的人（空位都沒有、或沒有符合職業的人）。</p>
+    <ul class="chk-list">
+      <li v-for="p in autoPlan.picks" :key="p.ti + '-' + p.si" style="cursor:default">
+        <label class="check"><input type="checkbox" v-model="p.on"> {{ teamLabel(p.ti) }} 第{{ p.si + 1 }}位 · <b>{{ p.m.name }}</b> <small class="muted">{{ p.m.cls }}</small></label>
+        <span v-if="autoTag(p)" class="tag">{{ autoTag(p) }}</span>
+      </li>
+      <li v-for="e in autoPlan.miss" :key="'m' + e.ti + '-' + e.si" class="lv-warn" style="cursor:default"><i class="lv-dot"></i><span>{{ teamLabel(e.ti) }} 第{{ e.si + 1 }}位：沒有可補的{{ e.cls ? ' ' + e.cls : '人' }}</span></li>
+    </ul>
+    <div class="row"><button class="btn" @click="autoOpen=false">取消</button><button class="btn primary" :disabled="!autoPlan.picks.some(p => p.on)" @click="applyAuto">套用（{{ autoPlan.picks.filter(p => p.on).length }} 位）</button></div>
+  </div></div>
+
+  <!-- 排表檢查清單 -->
+  <div v-if="checkOpen && ev" class="modal" @click.self="checkOpen=false"><div class="dlg wide">
+    <h3>排表檢查</h3>
+    <p v-if="!checkItems.length" class="ok-line">✓ 沒有發現問題，可以匯出了。</p>
+    <p v-else class="muted">紅色要先處理，黃色看一下，灰色只是提醒。點一項會跳到對應位置。</p>
+    <ul class="chk-list">
+      <li v-for="(it, i) in checkItems" :key="i" :class="'lv-' + it.level" @click="jumpSlot(it.keys)">
+        <i class="lv-dot"></i><span>{{ it.text }}</span>
+      </li>
+    </ul>
+    <div class="row"><button class="btn" @click="checkOpen=false">關閉</button><button class="btn primary" @click="checkOpen=false; openShare('wide')">仍要匯出排表圖</button></div>
+  </div></div>
+
+  <!-- 發布後:貼內容 -->
+  <!-- 月結算、抽獎名單的出圖(畫面外) -->
+  <div v-if="cardRender && card.data" id="cardbox" class="poster cardbox" :style="{width: card.data.width + 'px'}">
+    <img class="p-wm" :src="logoPng" alt="" style="top: 50%">
+    <div class="p-corner"><img :src="logoPng" alt=""><b>塵煙似夢</b></div>
+    <h2>{{ card.data.title }}</h2>
+    <p class="cd-sub">{{ card.data.sub }}</p>
+    <div v-if="card.data.kind==='month'" class="cd-cols">
+      <table v-for="(rows, ci) in card.data.cols" :key="ci" class="cd-tbl">
+        <thead><tr><th>#</th><th>名字</th><th>職業</th><th>上場</th><th>請假</th><th>候補</th><th>扣點</th><th>分數</th><th>出席率</th><th>資格</th></tr></thead>
+        <tbody><tr v-for="r in rows" :key="r.n" :class="{ok: r.status==='有資格' || r.status==='滿分'}">
+          <td>{{ r.n }}</td><td class="cd-name"><i :style="{background: r.color}"></i>{{ r.name }}</td><td>{{ r.cls }}</td><td>{{ r.played }}</td><td>{{ r.leave }}</td><td>{{ r.bench }}</td><td>{{ r.penalty }}</td><td><b>{{ r.score }}</b></td><td>{{ r.rate }}</td><td>{{ r.status }}</td></tr></tbody>
+      </table>
+    </div>
+    <div v-else-if="card.data.kind==='brief'" class="cd-battle">
+      <div v-if="card.data.result" class="cd-result">{{ card.data.result }}</div>
+      <h3>本場第一</h3>
+      <div class="bt-hl"><div v-for="h in card.data.hl" :key="h.label" class="bt-hl-card"><small>{{ h.label }}</small><b>{{ h.name }}</b><span><i class="dot" :style="{background: h.color}"></i>{{ h.cls }}・{{ h.value }}</span></div></div>
+      <template v-if="card.data.improved.length">
+        <h3>進步最多<small>跟自己之前同職業的場次比</small></h3>
+        <div class="cd-up"><div v-for="x in card.data.improved" :key="x.name" class="cd-up-row"><i class="dot" :style="{background: x.color}"></i><b>{{ x.name }}</b><span class="muted">{{ x.cls }}</span><span class="cd-up-v">{{ x.before }}× → <b>{{ x.now }}×</b></span></div></div>
+      </template>
+    </div>
+    <div v-else-if="card.data.kind==='battle'" class="cd-battle">
+      <div class="bt-hl"><div v-for="h in card.data.hl" :key="h.label" class="bt-hl-card"><small>{{ h.label }}</small><b>{{ h.name }}</b><span><i class="dot" :style="{background: h.color}"></i>{{ h.cls }}・{{ h.value }}</span></div></div>
+      <h3 v-if="card.data.share.length">我方佔比<small>我方 ÷ 雙方合計，中線 = 五五開</small></h3>
+      <div class="bt-share"><div v-for="r in card.data.share" :key="r.label" class="bt-share-row"><span class="bt-lab">{{ r.label }}</span>
+        <div class="bt-bar"><i :style="{width: r.pct + '%'}"></i></div>
+        <span class="bt-pct">{{ r.pct }}%<small :class="r.up ? 'bt-hi' : 'bt-lo'"> {{ r.diff }}</small></span><small class="muted bt-raw">{{ r.ours }} / {{ r.theirs }}</small></div></div>
+      <h3 v-if="card.data.classes.length">職業人均{{ card.data.cmetric }}<small><span class="bt-key mine"></span>我方　<span class="bt-key"></span>對手　每個職業一個人的平均</small></h3>
+      <div class="bt-col-list"><div v-for="r in card.data.classes" :key="r.cls" class="bt-col"><div class="bt-col-pct" :class="r.cls2">{{ r.pct }}</div><div class="bt-col-bars"><div class="bt-col-bar mine" :style="{height: r.wa + '%'}"><b>{{ r.a }}</b></div><div class="bt-col-bar" :style="{height: r.wb + '%'}"><b>{{ r.b }}</b></div></div><div class="bt-col-name"><i class="dot" :style="{background: r.color}"></i>{{ r.cls }}</div><small>我方 {{ r.n }} 人・對手 {{ r.m }} 人</small></div></div>
+    </div>
+    <div v-else class="cd-body">
+      <div v-for="p in card.data.pools" :key="p.name" class="cd-pool">
+        <h3>{{ p.name }}<small>{{ p.note }}</small></h3>
+        <div class="p-names"><span v-for="w in p.names" :key="w.id" class="p-chip"><i :style="{background: w.color}"></i>{{ w.name }}<b v-if="w.held" class="cd-held">保留</b></span><em v-if="!p.names.length">無</em></div>
+      </div>
+    </div>
+    <div class="p-foot">
+      <img class="p-logo" :src="logoPng" alt="">
+      <div class="p-brand"><b>塵煙似夢</b><span>逆水寒幫戰管理系統</span></div>
+      <span class="grow"></span>
+      <span class="p-url">rostar.goodapp.app</span>
+    </div>
+  </div>
+  <div v-if="card.open" class="modal" @click.self="card.open=false"><div class="dlg wide">
+    <h3>{{ card.data ? card.data.title : '' }}</h3>
+    <p class="muted">按「複製圖片」後，到 Discord 頻道按 Ctrl+V 貼上。</p>
+    <div style="max-height:60vh;overflow:auto;margin:10px 0;text-align:center">
+      <img v-if="card.url" :src="card.url" alt="名單圖" style="max-width:100%">
+      <p v-else class="muted">產生圖片中…</p>
+    </div>
+    <div class="row"><button class="btn" @click="card.open=false">關閉</button><button class="btn" :disabled="!card.url" @click="downloadCard">下載</button><button class="btn primary" :disabled="!card.url" @click="copyCard">複製圖片</button></div>
+  </div></div>
+
+  <div v-if="shareOpen && ev" class="modal" @click.self="shareOpen=false"><div class="dlg wide">
+    <h3>匯出排表圖</h3>
+    <p class="muted">按「複製圖片」後，到 Discord 頻道按 Ctrl+V 貼上。</p>
+    <div class="row" style="justify-content:flex-start">
+      <button class="btn sm" :class="{primary: shareMode==='wide'}" @click="openShare('wide')">電腦寬版</button>
+      <button class="btn sm" :class="{primary: shareMode==='tall'}" @click="openShare('tall')">手機長版</button>
+      <label class="check" title="不勾 = 深色底；每個人自己選，會記在這台電腦"><input type="checkbox" v-model="shareOpts.light" @change="saveShareInfo(); openShare(shareMode)"> 白底（淺色版）</label>
+      <label class="check" :class="{muted: !posterInfoAny}" :title="posterInfoAny ? '不勾：匯出圖不顯示技能/絕技' : '這場沒有填技能或絕技；在排表上點已排的人就可以填'"><input type="checkbox" :checked="posterInfoAny && shareOpts.info" :disabled="!posterInfoAny" @change="shareOpts.info = $event.target.checked; saveShareInfo(); openShare(shareMode)"> 顯示技能/絕技<small v-if="!posterInfoAny">（這場沒填）</small></label>
+      <label class="check" title="勾 = 人名、標題用粗體；不勾 = 一般字重。每個人自己選，會記在這台電腦"><input type="checkbox" v-model="shareOpts.bold" @change="saveShareInfo(); openShare(shareMode)"> 粗體字</label>
+      <label class="check"><input type="checkbox" v-model="shareOpts.leave" @change="openShare(shareMode)"> 顯示請假名單</label>
+      <label class="check"><input type="checkbox" v-model="shareOpts.bench" @change="openShare(shareMode)"> 顯示候補名單</label>
+      <span v-if="shareOpts.bench && benchClubOpt" style="display:inline-flex;align-items:center;gap:10px;white-space:nowrap">
+        <span class="muted">候補列出：</span>
+        <label class="check"><input type="checkbox" v-model="shareOpts.guild" @change="openShare(shareMode)"> 幫會成員</label>
+        <label class="check"><input type="checkbox" v-model="shareOpts.club" @change="openShare(shareMode)"> 俱樂部</label>
+      </span>
+    </div>
+    <div style="max-height:60vh;overflow:auto;margin:10px 0;text-align:center">
+      <div v-if="newVersion"><p>網站剛更新，這個頁面還是舊版，匯出的圖可能不正確。<br>請先重新整理再匯出（排表都已存好，不會不見）。</p><button class="btn primary" @click="reloadNow">重新整理</button></div>
+      <img v-else-if="shareUrl" :src="shareUrl" alt="排表圖" style="max-width:100%">
+      <p v-else class="muted">產生圖片中…</p>
+    </div>
+    <div class="row"><button class="btn" @click="shareOpen=false">關閉</button><button class="btn" :disabled="!shareUrl" @click="downloadShare">下載</button><button class="btn primary" :disabled="!shareUrl" @click="copyShare">複製圖片</button></div>
+  </div></div>
+
+  <div v-if="bt.focusDlg" class="modal" @click.self="bt.focusDlg=null"><form class="dlg focus-dlg" @submit.prevent="btFocusSave">
+    <h3>評分重點</h3>
+    <p class="muted small">綜合表現只看這裡勾的數字（跟同一場、同職業的人比，取中位數）。同一個職業在進攻、防守、保鑣可以各自設定；「沿用」= 用上一層的設定。優先順序：這個職業在這種位置 → 這個職業（不分位置）→ 這種位置（不分職業）→ 原本的五項綜合（擊敗、助攻、人傷、塔傷、治療）。</p>
+    <label class="check focus-absent">排表上，連續 <input type="number" min="2" max="10" v-model.number="bt.focusDlg.absentN" style="width: 60px"> 場戰報都沒出現的人，標「沒上戰報」<small class="muted">（名冊裡設成「候補」的人不標）</small></label>
+    <label class="check focus-absent">排表上，近 3 場重傷平均達同職業中位數的 <input type="number" min="1.1" max="5" step="0.1" v-model.number="bt.focusDlg.downHigh" style="width: 60px"> 倍以上，標「重傷高」<small class="muted">（預設 1.5，調高就只標更嚴重的人）</small></label>
+    <div class="focus-scroll"><table class="focus-tb">
+      <thead><tr><th>職業</th><th>不分位置</th><th v-for="t in bt.focusDlg.tasks" :key="t">{{ t }}</th></tr></thead>
+      <tbody><tr v-for="c in ['*', ...bt.focusDlg.classes]" :key="c">
+        <td class="focus-cls"><template v-if="c === '*'"><b>不分職業</b></template><template v-else><i class="dot" :style="{background: CLS[c]}"></i>{{ c }}</template></td>
+        <td v-for="t in ['*', ...bt.focusDlg.tasks]" :key="t">
+          <div class="focus-cell" :class="{set: btFocusGet(c, t).length, off: c === '*' && t === '*'}">
+            <template v-if="c === '*' && t === '*'"><span class="muted">原本五項</span></template>
+            <details v-else :open="bt.focusDlg.open === c + '|' + t" @toggle="$event.target.open ? bt.focusDlg.open = c + '|' + t : (bt.focusDlg.open === c + '|' + t ? bt.focusDlg.open = '' : 0)">
+              <summary>{{ btFocusText(c, t) }}</summary>
+              <div class="focus-pop"><label v-for="m in bt.focusDlg.metrics" :key="m.k" class="check"><input type="checkbox" :checked="btFocusGet(c, t).includes(m.k)" @change="btFocusToggle(c, t, m.k)"> {{ m.label }}</label></div>
+            </details>
+          </div>
+        </td>
+      </tr></tbody>
+    </table></div>
+    <div v-if="btIgnoreList().length" class="bt-ign"><b>排表上忽略中的警示</b><span v-for="x in btIgnoreList()" :key="x.k" class="bt-chip">{{ x.name }}：{{ x.text }}<small class="muted">到 {{ x.until }}</small><button type="button" class="x" title="取消忽略" @click="btUnignore(x)">×</button></span></div>
+    <div class="row"><button type="button" class="btn ghost" @click="btFocusReset">恢復預設</button><span class="grow"></span><button type="button" class="btn" @click="bt.focusDlg=null">取消</button><button class="btn primary" :disabled="bt.focusDlg.busy">儲存</button></div>
+  </form></div>
+  <div v-if="pairDlg" class="modal" @click.self="pairDlg=null"><form class="dlg pair-dlg" @submit.prevent="savePair">
+    <h3>配對規則・{{ pairDlg.name }}</h3>
+    <p class="muted small">排表時只會提醒，不會擋你排。「不要同隊」雙方任一邊設了就算；「想同隊」只提醒設定的這位。</p>
+    <p v-if="pairIncoming(pairDlg.id).length" class="muted small">另外，{{ pairIncoming(pairDlg.id).join('、') }} 設了不要跟他同隊。</p>
+    <input v-model="pairDlg.q" placeholder="搜尋名字" class="pair-q">
+    <div class="pair-list">
+      <div v-for="m in pairCandidates()" :key="m.id" class="pair-row">
+        <i class="dot" :style="{background: CLS[m.cls]}"></i><span class="pair-nm">{{ m.name }}</span><small class="muted">{{ clsText(m.cls) }}</small><span class="grow"></span>
+        <button type="button" class="pair-opt bad" :class="{on: pairDlg.avoid.includes(m.id)}" @click="pairToggle('avoid', m.id)">不要同隊</button>
+        <button type="button" class="pair-opt want" :class="{on: pairDlg.prefer.includes(m.id)}" @click="pairToggle('prefer', m.id)">想同隊</button>
+      </div>
+    </div>
+    <p class="muted small">已選：不要同隊 {{ pairDlg.avoid.length }} 人，想同隊 {{ pairDlg.prefer.length }} 人</p>
+    <div class="row"><button type="button" class="btn" @click="pairDlg=null">取消</button><button class="btn primary" :disabled="pairDlg.busy">儲存</button></div>
+  </form></div>
+  </template>
+  <!-- 確認視窗與提示訊息放在最外層:平台管理、登入等不同畫面都要能用 -->
+  <div v-if="askDlg" class="modal ask-modal" @click.self="askDone(false)" @keydown.esc="askDone(false)"><div class="dlg ask-dlg" role="alertdialog" aria-modal="true">
+    <p class="ask-msg">{{ askDlg.msg }}</p>
+    <div class="row"><span class="grow"></span><button type="button" class="btn" @click="askDone(false)">取消</button><button type="button" class="btn ask-ok" :class="askDlg.danger ? 'danger' : 'primary'" @click="askDone(true)">{{ askDlg.ok }}</button></div>
+  </div></div>
+  <div v-if="toast && toast.big" class="toast-dim"></div>
+  <div v-if="toast" class="toast" :class="[toast.kind, {big: toast.big}]"><span class="toast-ico" :class="toast.kind"></span>{{ toast.msg }}</div>
+  <div v-if="updating" class="toast-dim"></div>
+  <div v-if="updating" class="toast big"><span class="spin"></span>系統更新中，請稍候幾秒<br>你的操作不會遺失，完成後會自動繼續</div>
+  <div v-if="dsScanBusy" class="toast-dim"></div>
+  <div v-if="dsScanBusy" class="toast big"><span class="spin"></span>正在讀取頻道的投票…<br>日期多時可能要幾秒，請稍候</div>
+</div>
+<script src="config.js"></script>
+<script src="static/vendor/supabase.js"></script>
+<script src="static/vendor/xlsx.mini.min.js"></script>
+<script src="static/backend.js"></script>
+<script src="static/vendor/vue.global.prod.js"></script>
+<script src="static/vendor/html2canvas.min.js"></script>
+<script src="static/app.js?v=1797009723"></script>
+</body>
+</html>
